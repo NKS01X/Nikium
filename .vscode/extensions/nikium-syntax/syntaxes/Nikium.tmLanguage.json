@@ -26,7 +26,7 @@
             "patterns": [
                 {
                     "name": "keyword.control.nikium",
-                    "match": "\\b(if|else|while|for|return|break|continue|print|load)\\b"
+                    "match": "\\b(if|else|while|for|return|break|continue|print|load|time|now|datetime)\\b"
                 },
                 {
                     "name": "keyword.declaration.nikium",
@@ -34,7 +34,7 @@
                 },
                 {
                     "name": "constant.language.nikium",
-                    "match": "\\b(true|false)\\b"
+                    "match": "\\b(true|false|null|NULL)\\b"
                 },
                 {
                     "name": "entity.name.type.nikium",
