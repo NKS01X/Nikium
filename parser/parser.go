@@ -87,6 +87,9 @@ func New(l *lexer.Lexer) *Parser {
 	p.registerPrefix(token.STRUCT, p.parseStructLiteral)
 	p.registerPrefix(token.NEW, p.parseNewExpression)
 	p.registerPrefix(token.INC, p.parsePrefixExpression)
+	p.registerPrefix(token.TIME, p.parseTimeExpression)
+	p.registerPrefix(token.DATETIME, p.parseTimeExpression)
+	p.registerPrefix(token.NOW, p.parseTimeExpression)
 
 	p.infixParseFns = make(map[token.TokenType]infixParseFn)
 	p.registerInfix(token.ASSIGN, p.parseAssignExpression)
@@ -794,4 +797,16 @@ func (p *Parser) parseForStatement() ast.Expression {
 	expr.Body = p.parseBlockStatement()
 
 	return expr
+}
+
+func (p *Parser) parseTimeExpression() ast.Expression {
+	tok := p.curToken
+	if p.peekTokenIs(token.SEMICOLON) || p.peekTokenIs(token.COMMA) ||
+		p.peekTokenIs(token.RPAREN) || p.peekTokenIs(token.RBRACKET) ||
+		p.peekTokenIs(token.RBRACE) || p.peekTokenIs(token.EOF) {
+		return &ast.TimeExpression{Token: tok, Standalone: true}
+	}
+	p.nextToken()
+	right := p.parseExpression(PREFIX)
+	return &ast.TimeExpression{Token: tok, Standalone: false, Right: right}
 }

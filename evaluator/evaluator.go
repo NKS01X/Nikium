@@ -7,6 +7,7 @@ import (
 	"Nikium/parser"
 	"fmt"
 	"os"
+	"time"
 )
 
 var (
@@ -307,6 +308,16 @@ func evalInner(node ast.Node, env *Environment) Object {
 			return index
 		}
 		return evalIndexExpression(left, index)
+
+	case *ast.TimeExpression:
+		if node.Standalone {
+			return &Integer{Value: time.Now().UnixMilli()}
+		}
+		start := time.Now()
+		val := Eval(node.Right, env)
+		elapsed := time.Since(start).Milliseconds()
+		fmt.Printf("Benchmark elapsed time: %d ms\n", elapsed)
+		return val
 	}
 
 	return nil
@@ -865,17 +876,6 @@ func clearObjectMemoryWithArena(obj Object, arena interface{ Free(uintptr) }) {
 			}
 		}
 		val.Properties = nil
-	case *Pointer:
-		if val.Value != nil && val.Value != NULL {
-			if strct, ok := val.Value.(*Struct); ok {
-				clearObjectMemoryWithArena(strct, arena)
-			}
-		}
-		if arena != nil && val.ArenaAddr != 0 {
-			arena.Free(val.ArenaAddr)
-			val.ArenaAddr = 0
-		}
-		val.Value = NULL
 	}
 }
 

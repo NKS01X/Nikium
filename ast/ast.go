@@ -571,3 +571,20 @@ func (n *ForStatement) GetToken() token.Token { return n.Token }
 func (n *AssignExpression) GetToken() token.Token { return n.Token }
 func (n *VarDeclaration) GetToken() token.Token { return n.Token }
 func (n *NewExpression) GetToken() token.Token { return n.Token }
+
+type TimeExpression struct {
+	Token      token.Token // The 'time', 'datetime', or 'now' token
+	Standalone bool
+	Right      Expression
+}
+
+func (te *TimeExpression) expressionNode()      {}
+func (te *TimeExpression) TokenLiteral() string { return te.Token.Literal }
+func (te *TimeExpression) String() string {
+	if te.Standalone {
+		return te.Token.Literal
+	}
+	return "(" + te.Token.Literal + " " + te.Right.String() + ")"
+}
+func (te *TimeExpression) GetToken() token.Token { return te.Token }
+
