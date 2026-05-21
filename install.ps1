@@ -69,6 +69,14 @@ if ($CurrentPath -notmatch [regex]::Escape($InstallDir)) {
     Write-Host "Added $InstallDir to PATH." -ForegroundColor Yellow
 }
 
+# Install VS Code extension if available
+$ExtractedVsix = Get-ChildItem -Path $TmpExtract -Recurse -Filter "*.vsix" | Select-Object -First 1
+$CodeCmd = Get-Command "code" -ErrorAction SilentlyContinue
+if ($ExtractedVsix -and $CodeCmd) {
+    Write-Host "Installing VS Code extension..." -ForegroundColor Cyan
+    & code --install-extension $ExtractedVsix.FullName
+}
+
 # Clean
 Remove-Item -Force $TmpPath
 Remove-Item -Force -Recurse $TmpExtract

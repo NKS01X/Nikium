@@ -67,6 +67,13 @@ fi
 mv "$EXTRACTED_BIN" "$INSTALL_DIR/nikium"
 chmod +x "$INSTALL_DIR/nikium"
 
+# Install VS Code extension if available
+EXTRACTED_VSIX=$(find "$TMP_DIR" -type f -name "*.vsix" | head -n 1)
+if [ -n "$EXTRACTED_VSIX" ] && command -v code >/dev/null 2>&1; then
+    echo -e "${BLUE}Installing VS Code extension...${RESET}"
+    code --install-extension "$EXTRACTED_VSIX"
+fi
+
 # Clean
 rm -rf "$TMP_DIR"
 
