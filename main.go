@@ -11,6 +11,7 @@ import (
 
 func main() {
 	env := evaluator.NewEnvironment()
+	defer env.Destroy()
 
 	if len(os.Args) > 1 {
 		filePath := os.Args[1]

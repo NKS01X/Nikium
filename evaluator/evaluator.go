@@ -3,6 +3,7 @@ package evaluator
 import (
 	"Nikium/ast"
 	"Nikium/lexer"
+	"Nikium/memory"
 	"Nikium/parser"
 	"fmt"
 	"os"
@@ -86,13 +87,16 @@ func evalInner(node ast.Node, env *Environment) Object {
 		if strct, isStruct := typeObj.(*Struct); isStruct {
 			instance := instantiateStruct(strct, node.Class)
 			callConstructor(instance, evalExpressions(node.Arguments, env))
-			// resolve generic type args: new p<int>()
 			if node.GenericType != "" && instance.GenericTypes != nil {
 				for k := range instance.GenericTypes {
 					instance.GenericTypes[k] = node.GenericType
 				}
 			}
-			return &Pointer{Value: instance}
+			ptr := &Pointer{Value: instance}
+			if a := arenaFromEnv(env); a != nil {
+				ptr.ArenaAddr = a.Malloc(memory.HeapSentinelSize)
+			}
+			return ptr
 		}
 		return newError("cannot instantiate %s", node.Class)
 
@@ -829,19 +833,32 @@ func callConstructor(instance *Struct, args []Object) {
 }
 
 func cleanupEnvironment(env *Environment, exclude Object) {
+	a := arenaFromEnv(env)
 	for _, obj := range env.store {
 		if obj == exclude {
 			continue
 		}
-		clearObjectMemory(obj)
+		clearObjectMemoryWithArena(obj, a)
 	}
 }
 
+// arenaFromEnv retrieves the root arena from any environment in the chain.
+func arenaFromEnv(env *Environment) *memory.Arena {
+	if env == nil {
+		return nil
+	}
+	return env.rootArena()
+}
+
 func clearObjectMemory(obj Object) {
+	clearObjectMemoryWithArena(obj, nil)
+}
+
+func clearObjectMemoryWithArena(obj Object, arena interface{ Free(uintptr) }) {
 	switch val := obj.(type) {
 	case *Struct:
 		if val.ClassName != "" && val.Properties != nil {
-			if delProp, exists := val.Properties["~" + val.ClassName]; exists {
+			if delProp, exists := val.Properties["~"+val.ClassName]; exists {
 				if fn, ok := delProp.(*Function); ok {
 					applyFunction(fn, []Object{}, "")
 				}
@@ -851,10 +868,14 @@ func clearObjectMemory(obj Object) {
 	case *Pointer:
 		if val.Value != nil && val.Value != NULL {
 			if strct, ok := val.Value.(*Struct); ok {
-				clearObjectMemory(strct)
+				clearObjectMemoryWithArena(strct, arena)
 			}
-			val.Value = NULL
 		}
+		if arena != nil && val.ArenaAddr != 0 {
+			arena.Free(val.ArenaAddr)
+			val.ArenaAddr = 0
+		}
+		val.Value = NULL
 	}
 }
 

@@ -218,10 +218,19 @@ func (s *Struct) Inspect() string {
 	return out.String()
 }
 
+// Pointer wraps a heap-allocated value.
+// ArenaAddr holds the arena sentinel slot allocated when `new` was called;
+// 0 means the pointer was not arena-tracked.
 type Pointer struct {
-	Value Object
+	Value     Object
+	ArenaAddr uintptr
 }
 
 func (p *Pointer) Type() ObjectType { return POINTER_OBJ }
-func (p *Pointer) Inspect() string  { return "*" + p.Value.Inspect() }
+func (p *Pointer) Inspect() string {
+	if p.ArenaAddr != 0 {
+		return fmt.Sprintf("*(%x) %s", p.ArenaAddr, p.Value.Inspect())
+	}
+	return "*" + p.Value.Inspect()
+}
 

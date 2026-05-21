@@ -1,6 +1,7 @@
 package evaluator
 
 import (
+	"Nikium/memory"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"time"
 )
+
 
 // --- Async state ---
 
@@ -23,11 +25,21 @@ var (
 type Environment struct {
 	store map[string]Object
 	outer *Environment
+	arena *memory.Arena // root env only; nil in enclosed envs
+}
+
+// Destroy releases the arena's OS memory. Call once when the root environment is done.
+func (e *Environment) Destroy() error {
+	if e != nil && e.arena != nil {
+		return e.arena.Destroy()
+	}
+	return nil
 }
 
 func NewEnvironment() *Environment {
 	s := make(map[string]Object)
-	env := &Environment{store: s, outer: nil}
+	arena, _ := memory.NewArena(memory.DefaultArenaSize)
+	env := &Environment{store: s, outer: nil, arena: arena}
 	env.Set("readchar", &Function{
 		Native: nativeReadChar,
 	})
@@ -511,7 +523,151 @@ func NewEnvironment() *Environment {
 		},
 	})
 
+	// --- Memory builtins ---
+
+	env.Set("mem_alloc", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 1 {
+				return &Error{Message: "mem_alloc: expected 1 argument (size)"}
+			}
+			n, ok := args[0].(*Integer)
+			if !ok || n.Value <= 0 {
+				return &Error{Message: "mem_alloc: expected positive integer size"}
+			}
+			a := env.rootArena()
+			if a == nil {
+				return &Error{Message: "mem_alloc: no arena available"}
+			}
+			ptr := a.Malloc(uint(n.Value))
+			if ptr == 0 {
+				return &Error{Message: "mem_alloc: out of memory"}
+			}
+			return &Integer{Value: int64(ptr)}
+		},
+	})
+
+	env.Set("mem_free", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 1 {
+				return &Error{Message: "mem_free: expected 1 argument (pointer)"}
+			}
+			n, ok := args[0].(*Integer)
+			if !ok {
+				return &Error{Message: "mem_free: expected integer pointer"}
+			}
+			if a := env.rootArena(); a != nil {
+				a.Free(uintptr(n.Value))
+			}
+			return NULL
+		},
+	})
+
+	env.Set("mem_write", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 3 {
+				return &Error{Message: "mem_write: expected 3 arguments (ptr, offset, value)"}
+			}
+			ptr, ok1 := args[0].(*Integer)
+			offset, ok2 := args[1].(*Integer)
+			val, ok3 := args[2].(*Integer)
+			if !ok1 || !ok2 || !ok3 {
+				return &Error{Message: "mem_write: all arguments must be integers"}
+			}
+			a := env.rootArena()
+			if a == nil {
+				return &Error{Message: "mem_write: no arena available"}
+			}
+			if err := a.WriteInt64(uintptr(ptr.Value), uintptr(offset.Value), val.Value); err != nil {
+				return &Error{Message: "mem_write: " + err.Error()}
+			}
+			return NULL
+		},
+	})
+
+	env.Set("mem_read", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 2 {
+				return &Error{Message: "mem_read: expected 2 arguments (ptr, offset)"}
+			}
+			ptr, ok1 := args[0].(*Integer)
+			offset, ok2 := args[1].(*Integer)
+			if !ok1 || !ok2 {
+				return &Error{Message: "mem_read: arguments must be integers"}
+			}
+			a := env.rootArena()
+			if a == nil {
+				return &Error{Message: "mem_read: no arena available"}
+			}
+			v, err := a.ReadInt64(uintptr(ptr.Value), uintptr(offset.Value))
+			if err != nil {
+				return &Error{Message: "mem_read: " + err.Error()}
+			}
+			return &Integer{Value: v}
+		},
+	})
+
+	env.Set("mem_stats", &Function{
+		Native: func(args []Object) Object {
+			a := env.rootArena()
+			if a == nil {
+				return &Error{Message: "mem_stats: no arena available"}
+			}
+			hk := func(s string) HashKey { return (&String{Value: s}).HashKey() }
+			pairs := map[HashKey]HashPair{
+				hk("heap_size"):   {Key: &String{Value: "heap_size"}, Value: &Integer{Value: int64(a.CapacityBytes())}},
+				hk("used_bytes"):  {Key: &String{Value: "used_bytes"}, Value: &Integer{Value: int64(a.Used())}},
+				hk("free_blocks"): {Key: &String{Value: "free_blocks"}, Value: &Integer{Value: int64(a.FreeBlocks())}},
+			}
+			return &Hash{Pairs: pairs}
+		},
+	})
+
+	// free(ptr) — runs the destructor and releases the arena sentinel.
+	env.Set("free", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 1 {
+				return &Error{Message: "free: expected 1 argument (heap pointer)"}
+			}
+			p, ok := args[0].(*Pointer)
+			if !ok {
+				return &Error{Message: "free: argument must be a heap pointer (created with `new`)"}
+			}
+			if p.Value == nil || p.Value == NULL {
+				return &Error{Message: "free: pointer already freed"}
+			}
+			// call destructor if the struct defines one
+			if strct, ok := p.Value.(*Struct); ok && strct.ClassName != "" {
+				if dtor, exists := strct.Properties["~"+strct.ClassName]; exists {
+					if fn, ok := dtor.(*Function); ok {
+						applyFunction(fn, []Object{}, "")
+					}
+				}
+				strct.Properties = nil
+			}
+			// release the arena sentinel
+			if p.ArenaAddr != 0 {
+				if a := env.rootArena(); a != nil {
+					a.Free(p.ArenaAddr)
+				}
+				p.ArenaAddr = 0
+			}
+			p.Value = NULL
+			return NULL
+		},
+	})
+
 	return env
+}
+
+// rootArena walks up to the root environment and returns its arena.
+func (e *Environment) rootArena() *memory.Arena {
+	if e.arena != nil {
+		return e.arena
+	}
+	if e.outer != nil {
+		return e.outer.rootArena()
+	}
+	return nil
 }
 
 func NewEnclosedEnvironment(outer *Environment) *Environment {

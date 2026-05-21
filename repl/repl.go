@@ -78,6 +78,7 @@ Nikium Language Features:
 func Start(in io.Reader, out io.Writer) {
 	scanner := bufio.NewScanner(in)
 	env := evaluator.NewEnvironment()
+	defer env.Destroy()
 
 	// Register REPL commands as builtins too, so they work in expressions
 	env.Set("help", &evaluator.Function{
