@@ -2,6 +2,7 @@ package evaluator
 
 import (
 	"Nikium/memory"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -40,6 +41,8 @@ func NewEnvironment() *Environment {
 	s := make(map[string]Object)
 	arena, _ := memory.NewArena(memory.DefaultArenaSize)
 	env := &Environment{store: s, outer: nil, arena: arena}
+	env.Set("NULL", NULL)
+	env.Set("null", NULL)
 	env.Set("readchar", &Function{
 		Native: nativeReadChar,
 	})
@@ -523,6 +526,97 @@ func NewEnvironment() *Environment {
 		},
 	})
 
+	env.Set("ARGV", &Array{Elements: []Object{}})
+
+	env.Set("json_stringify", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 1 {
+				return &Error{Message: "json_stringify: expected 1 argument"}
+			}
+			goVal, err := objectToGoValue(args[0])
+			if err != nil {
+				return &Error{Message: fmt.Sprintf("json_stringify: %s", err)}
+			}
+			data, err := json.Marshal(goVal)
+			if err != nil {
+				return &Error{Message: fmt.Sprintf("json_stringify: %s", err)}
+			}
+			return &String{Value: string(data)}
+		},
+	})
+
+	env.Set("json_parse", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 1 {
+				return &Error{Message: "json_parse: expected 1 argument"}
+			}
+			strObj, ok := args[0].(*String)
+			if !ok {
+				return &Error{Message: "json_parse: expected string"}
+			}
+			var goVal interface{}
+			if err := json.Unmarshal([]byte(strObj.Value), &goVal); err != nil {
+				return &Error{Message: fmt.Sprintf("json_parse: %s", err)}
+			}
+			return goValueToObject(goVal)
+		},
+	})
+
+	env.Set("bit_and", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 2 {
+				return &Error{Message: "bit_and: expected 2 arguments"}
+			}
+			a, ok1 := args[0].(*Integer)
+			b, ok2 := args[1].(*Integer)
+			if !ok1 || !ok2 {
+				return &Error{Message: "bit_and: arguments must be integers"}
+			}
+			return &Integer{Value: a.Value & b.Value}
+		},
+	})
+
+	env.Set("bit_or", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 2 {
+				return &Error{Message: "bit_or: expected 2 arguments"}
+			}
+			a, ok1 := args[0].(*Integer)
+			b, ok2 := args[1].(*Integer)
+			if !ok1 || !ok2 {
+				return &Error{Message: "bit_or: arguments must be integers"}
+			}
+			return &Integer{Value: a.Value | b.Value}
+		},
+	})
+
+	env.Set("bit_xor", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 2 {
+				return &Error{Message: "bit_xor: expected 2 arguments"}
+			}
+			a, ok1 := args[0].(*Integer)
+			b, ok2 := args[1].(*Integer)
+			if !ok1 || !ok2 {
+				return &Error{Message: "bit_xor: arguments must be integers"}
+			}
+			return &Integer{Value: a.Value ^ b.Value}
+		},
+	})
+
+	env.Set("bit_not", &Function{
+		Native: func(args []Object) Object {
+			if len(args) != 1 {
+				return &Error{Message: "bit_not: expected 1 argument"}
+			}
+			a, ok := args[0].(*Integer)
+			if !ok {
+				return &Error{Message: "bit_not: argument must be an integer"}
+			}
+			return &Integer{Value: ^a.Value}
+		},
+	})
+
 	// --- Memory builtins ---
 
 	env.Set("mem_alloc", &Function{
@@ -686,5 +780,74 @@ func (e *Environment) Get(name string) (Object, bool) {
 func (e *Environment) Set(name string, val Object) Object {
 	e.store[name] = val
 	return val
+}
+
+func objectToGoValue(obj Object) (interface{}, error) {
+	switch o := obj.(type) {
+	case *Null:
+		return nil, nil
+	case *Integer:
+		return o.Value, nil
+	case *Boolean:
+		return o.Value, nil
+	case *String:
+		return o.Value, nil
+	case *Array:
+		res := make([]interface{}, len(o.Elements))
+		for i, el := range o.Elements {
+			val, err := objectToGoValue(el)
+			if err != nil {
+				return nil, err
+			}
+			res[i] = val
+		}
+		return res, nil
+	case *Hash:
+		res := make(map[string]interface{})
+		for _, pair := range o.Pairs {
+			keyStr, ok := pair.Key.(*String)
+			if !ok {
+				return nil, fmt.Errorf("hash keys must be strings for JSON serialization")
+			}
+			val, err := objectToGoValue(pair.Value)
+			if err != nil {
+				return nil, err
+			}
+			res[keyStr.Value] = val
+		}
+		return res, nil
+	default:
+		return nil, fmt.Errorf("type %s cannot be serialized to JSON", obj.Type())
+	}
+}
+
+func goValueToObject(val interface{}) Object {
+	if val == nil {
+		return NULL
+	}
+	switch v := val.(type) {
+	case bool:
+		return nativeBoolToBooleanObject(v)
+	case float64:
+		return &Integer{Value: int64(v)}
+	case string:
+		return &String{Value: v}
+	case []interface{}:
+		elements := make([]Object, len(v))
+		for i, el := range v {
+			elements[i] = goValueToObject(el)
+		}
+		return &Array{Elements: elements}
+	case map[string]interface{}:
+		pairs := make(map[HashKey]HashPair)
+		for k, valEl := range v {
+			keyObj := &String{Value: k}
+			valObj := goValueToObject(valEl)
+			pairs[keyObj.HashKey()] = HashPair{Key: keyObj, Value: valObj}
+		}
+		return &Hash{Pairs: pairs}
+	default:
+		return NULL
+	}
 }
 

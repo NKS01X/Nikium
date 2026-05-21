@@ -16,6 +16,12 @@ func main() {
 	if len(os.Args) > 1 {
 		filePath := os.Args[1]
 
+		argsArr := &evaluator.Array{Elements: []evaluator.Object{}}
+		for _, arg := range os.Args[2:] {
+			argsArr.Elements = append(argsArr.Elements, &evaluator.String{Value: arg})
+		}
+		env.Set("ARGV", argsArr)
+
 		content, err := os.ReadFile(filePath)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error reading file: %s\n", err)
