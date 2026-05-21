@@ -51,9 +51,16 @@ type (
 	infixParseFn  func(ast.Expression) ast.Expression
 )
 
+type ParserError struct {
+	Message string
+	Line    int
+	Column  int
+}
+
 type Parser struct {
-	l      *lexer.Lexer
-	errors []string
+	l              *lexer.Lexer
+	errors         []string
+	detailedErrors []ParserError
 
 	curToken  token.Token
 	peekToken token.Token
@@ -64,8 +71,9 @@ type Parser struct {
 
 func New(l *lexer.Lexer) *Parser {
 	p := &Parser{
-		l:      l,
-		errors: []string{},
+		l:              l,
+		errors:         []string{},
+		detailedErrors: []ParserError{},
 	}
 
 	p.prefixParseFns = make(map[token.TokenType]prefixParseFn)
@@ -119,6 +127,17 @@ func New(l *lexer.Lexer) *Parser {
 }
 
 func (p *Parser) Errors() []string { return p.errors }
+
+func (p *Parser) ErrorsDetailed() []ParserError { return p.detailedErrors }
+
+func (p *Parser) addError(msg string, tok token.Token) {
+	p.errors = append(p.errors, msg)
+	p.detailedErrors = append(p.detailedErrors, ParserError{
+		Message: msg,
+		Line:    tok.Line,
+		Column:  tok.Column,
+	})
+}
 
 func (p *Parser) nextToken() {
 	p.curToken = p.peekToken
@@ -204,7 +223,7 @@ func (p *Parser) parseLoadStatement() *ast.LoadStatement {
 
 	p.nextToken() // move past 'load'
 	if p.curToken.Type != token.STRING {
-		p.errors = append(p.errors, "expected string next to load")
+		p.addError("expected string next to load", p.curToken)
 		return nil
 	}
 	stmt.File = p.parseStringLiteral().(*ast.StringLiteral)
@@ -370,7 +389,7 @@ func (p *Parser) parseExpressionStatement() *ast.ExpressionStatement {
 func (p *Parser) parseExpression(precedence int) ast.Expression {
 	prefix := p.prefixParseFns[p.curToken.Type]
 	if prefix == nil {
-		p.errors = append(p.errors, "no prefix parse function for "+string(p.curToken.Type))
+		p.addError("no prefix parse function for "+string(p.curToken.Type), p.curToken)
 		return nil
 	}
 	leftExp := prefix()
@@ -395,7 +414,7 @@ func (p *Parser) parseIdentifier() ast.Expression {
 func (p *Parser) parseIntegerLiteral() ast.Expression {
 	val, err := strconv.ParseInt(p.curToken.Literal, 0, 64)
 	if err != nil {
-		p.errors = append(p.errors, "invalid integer")
+		p.addError("invalid integer", p.curToken)
 		return nil
 	}
 	return &ast.IntegerLiteral{Token: p.curToken, Value: val}
@@ -652,8 +671,7 @@ func (p *Parser) expectPeek(t token.TokenType) bool {
 		p.nextToken()
 		return true
 	}
-	p.errors = append(p.errors,
-		fmt.Sprintf("expected next token %s, got %s", t, p.peekToken.Type))
+	p.addError(fmt.Sprintf("expected next token %s, got %s", t, p.peekToken.Type), p.peekToken)
 	return false
 }
 
@@ -749,7 +767,7 @@ func (p *Parser) parsePropertyAccessExpression(left ast.Expression) ast.Expressi
 	exp := &ast.PropertyAccessExpression{Token: p.curToken, Object: left}
 	p.nextToken() 
 	if p.curToken.Type != token.IDENT {
-		p.errors = append(p.errors, "expected identifier after property access")
+		p.addError("expected identifier after property access", p.curToken)
 		return nil
 	}
 	exp.Property = &ast.Identifier{Token: p.curToken, Value: p.curToken.Literal}

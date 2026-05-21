@@ -6,3 +6,5 @@ nikium.exe
 graphify-out/
 .serena/
 nikium
+.vscode/extensions/nikium-syntax/node_modules/
+*.vsix

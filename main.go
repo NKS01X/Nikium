@@ -3,6 +3,7 @@ package main
 import (
 	"Nikium/evaluator"
 	"Nikium/lexer"
+	"Nikium/lsp"
 	"Nikium/parser"
 	"Nikium/repl"
 	"fmt"
@@ -15,6 +16,10 @@ func main() {
 
 	if len(os.Args) > 1 {
 		filePath := os.Args[1]
+		if filePath == "--lsp" {
+			lsp.StartServer(os.Stdin, os.Stdout)
+			return
+		}
 
 		argsArr := &evaluator.Array{Elements: []evaluator.Object{}}
 		for _, arg := range os.Args[2:] {

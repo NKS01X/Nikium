@@ -9,7 +9,14 @@
         "url": "https://github.com/NKS01X/Nikium.git"
     },
     "engines": {
-        "vscode": "^1.0.0"
+        "vscode": "^1.75.0"
+    },
+    "main": "./extension.js",
+    "activationEvents": [
+        "onLanguage:nikium"
+    ],
+    "dependencies": {
+        "vscode-languageclient": "^9.0.1"
     },
     "categories": [
         "Programming Languages"
