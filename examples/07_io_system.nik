@@ -1,0 +1,43 @@
+print "=== 07 IO & System Example ===";
+
+temp_file = "temp_example_file.txt";
+
+// 1. File existence check
+print "Checking if file exists initially:";
+print file_exists(temp_file);
+
+// 2. Writing to file
+print "Writing string to file...";
+file_write(temp_file, "Line 1: Hello from Nikium!\n");
+
+print "Checking if file exists now:";
+print file_exists(temp_file);
+
+// 3. Reading file
+content = file_read(temp_file);
+print "File content after write:";
+print content;
+
+// 4. Appending to file
+print "Appending to file...";
+file_append(temp_file, "Line 2: Appended message.\n");
+
+content2 = file_read(temp_file);
+print "File content after append:";
+print content2;
+
+// 5. Deleting file
+print "Deleting temporary file...";
+file_delete(temp_file);
+
+print "Checking if file exists after delete:";
+print file_exists(temp_file);
+
+// 6. Running shell commands via build()
+print "Running shell command to print working directory:";
+// Note: using 'pwd' on Unix/Linux systems
+dir_output = build("pwd");
+print "Output of 'pwd':";
+print dir_output;
+
+print "=== End IO & System Example ===";

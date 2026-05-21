@@ -1,0 +1,42 @@
+load "stdlib/unittest.nik";
+
+print "===== Testing ARGV CLI Arguments =====";
+print "ARGV values:";
+print ARGV;
+assert_eq(len(ARGV), 2, "ARGV should have 2 elements");
+assert_eq(ARGV[0], "foo", "ARGV[0] should be foo");
+assert_eq(ARGV[1], "bar", "ARGV[1] should be bar");
+
+print "===== Testing JSON builtins =====";
+data = {
+    "name": "Nikium",
+    "version": 2,
+    "active": true,
+    "tags": ["brutal", "fast"],
+    "meta": {"nested": "value", "count": 100}
+};
+
+serialized = json_stringify(data);
+print "Serialized JSON string:";
+print serialized;
+
+deserialized = json_parse(serialized);
+print "Deserialized object:";
+print deserialized;
+
+assert_eq(deserialized["name"], "Nikium", "deserialized name should match");
+assert_eq(deserialized["version"], 2, "deserialized version should match");
+assert_true(deserialized["active"], "deserialized active should be true");
+assert_eq(len(deserialized["tags"]), 2, "deserialized tags length should be 2");
+assert_eq(deserialized["tags"][0], "brutal", "deserialized tag should match");
+assert_eq(deserialized["meta"]["nested"], "value", "nested meta value should match");
+assert_eq(deserialized["meta"]["count"], 100, "nested meta count should match");
+
+// Test serialization of null values
+null_serialized = json_stringify(null);
+assert_eq(null_serialized, "null", "null should serialize to 'null'");
+null_parsed = json_parse("null");
+assert_eq(null_parsed, null, "'null' string should parse to null");
+
+print "\n===== Unittest Summary =====";
+test_report();

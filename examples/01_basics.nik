@@ -1,0 +1,59 @@
+print "=== 01 Basics Example ===";
+
+// 1. Implicit stack / dynamic type inference
+x = 10;
+name = "Nikium";
+is_fast = true;
+
+print "Dynamic variables:";
+print x;
+print name;
+print is_fast;
+
+// 2. Statically guaranteed allocation
+y:i64 = 20;
+msg:String = "Statically Allocated";
+
+print "Static variables:";
+print y;
+print msg;
+
+// 3. Operators
+sum = x + y;
+diff = y - x;
+prod = x * y;
+div = y / x;
+mod = y % 3;
+
+print "Arithmetic operations:";
+print sum;
+print diff;
+print prod;
+print div;
+print mod;
+
+// 4. Bitwise speed (optimized hardware execution rules)
+shifted_left = x << 2;  // 10 * 4 = 40
+shifted_right = x >> 1; // 10 / 2 = 5
+
+print "Bitwise shifts:";
+print shifted_left;
+print shifted_right;
+
+// 5. Prefix increment (high speed increment, environment optimization)
+print "Before increment:";
+print x;
+++x;
+print "After increment:";
+print x;
+
+// 6. Logical operators and short-circuit evaluation
+truthy = true;
+falsy = false;
+
+print "Logical operations:";
+print truthy && falsy; // false
+print truthy || falsy; // true
+print !truthy;         // false
+
+print "=== End Basics Example ===";

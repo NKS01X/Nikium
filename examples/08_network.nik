@@ -1,0 +1,19 @@
+print "=== 08 Network Example ===";
+
+url = "https://httpbin.org/status/200";
+
+print "Checking HTTP status for: " + url;
+status = net_status(url);
+print "HTTP Status Code:";
+print status;
+
+// Let's perform a get request for a simple JSON response
+json_url = "https://httpbin.org/get";
+print "Fetching data from: " + json_url;
+response = net_get(json_url);
+
+// To avoid printing a massive JSON if it's too long, let's check length or print first 100 characters
+print "Response length:";
+print len(response);
+
+print "=== End Network Example ===";

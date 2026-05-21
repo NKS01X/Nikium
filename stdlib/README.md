@@ -187,17 +187,17 @@ join = struct {
 
 ## Data Structures
 
-The standard library includes advanced data structures implemented using structs and arrays. 
-**IMPORTANT**: Due to current evaluator constraints, passing a struct to a function will clear its properties in the caller unless the function returns the modified struct and you re-assign it. 
+The standard library includes advanced data structures implemented using heap-allocated struct pointers and native structures. 
+**IMPORTANT**: Since these structures are pointer-based, they are modified in-place on the heap. You can pass them to functions directly, and field accesses must use the pointer arrow operator (`->`).
 
-**Correct Pattern:**
+**Usage Pattern:**
 ```nikium
 ll = LinkedList();
-ll = LinkedList_push(ll, 10); // Re-assign ll!
+ll = LinkedList_push(ll, 10);
 ll = LinkedList_popFront(ll);
-print ll.popped;               // Popped value is stored in .popped
+print ll->popped;               // Popped value is stored in ->popped
 ll = LinkedList_toArray(ll);
-print ll.result;               // Return results are stored in .result
+print ll->result;               // Return results are stored in ->result
 ```
 
 ### linkedlist.nik
@@ -205,9 +205,9 @@ print ll.result;               // Return results are stored in .result
 |---|---|---|
 | `LinkedList` | `LinkedList()` | Initialize a singly linked list |
 | `LinkedList_push` | `ll = LinkedList_push(ll, val)` | Push value to tail |
-| `LinkedList_popFront` | `ll = LinkedList_popFront(ll)` | Pop value from head (result in `.popped`) |
-| `LinkedList_peek` | `ll = LinkedList_peek(ll)` | Peek head (result in `.result`) |
-| `LinkedList_toArray` | `ll = LinkedList_toArray(ll)` | Get array (result in `.result`) |
+| `LinkedList_popFront` | `ll = LinkedList_popFront(ll)` | Pop value from head (result in `->popped`) |
+| `LinkedList_peek` | `ll = LinkedList_peek(ll)` | Peek head (result in `->result`) |
+| `LinkedList_toArray` | `ll = LinkedList_toArray(ll)` | Get array (result in `->result`) |
 
 ### doublylinkedlist.nik
 | Function | Signature | Description |
@@ -215,25 +215,25 @@ print ll.result;               // Return results are stored in .result
 | `DoublyLinkedList` | `DoublyLinkedList()` | Initialize a doubly linked list |
 | `DoublyLinkedList_push` | `dll = DoublyLinkedList_push(dll, val)` | Push value to tail |
 | `DoublyLinkedList_pushFront` | `dll = DoublyLinkedList_pushFront(dll, val)` | Push value to head |
-| `DoublyLinkedList_popBack` | `dll = DoublyLinkedList_popBack(dll)` | Pop tail (result in `.popped`) |
-| `DoublyLinkedList_popFront` | `dll = DoublyLinkedList_popFront(dll)` | Pop head (result in `.popped`) |
-| `DoublyLinkedList_toArray` | `dll = DoublyLinkedList_toArray(dll)` | Get array (result in `.result`) |
+| `DoublyLinkedList_popBack` | `dll = DoublyLinkedList_popBack(dll)` | Pop tail (result in `->popped`) |
+| `DoublyLinkedList_popFront` | `dll = DoublyLinkedList_popFront(dll)` | Pop head (result in `->popped`) |
+| `DoublyLinkedList_toArray` | `dll = DoublyLinkedList_toArray(dll)` | Get array (result in `->result`) |
 
 ### stack.nik
 | Function | Signature | Description |
 |---|---|---|
 | `Stack` | `Stack()` | Initialize LIFO stack |
 | `Stack_push` | `s = Stack_push(s, val)` | Push value |
-| `Stack_pop` | `s = Stack_pop(s)` | Pop value (result in `.popped`) |
-| `Stack_peek` | `s = Stack_peek(s)` | Peek top (result in `.result`) |
+| `Stack_pop` | `s = Stack_pop(s)` | Pop value (result in `->popped`) |
+| `Stack_peek` | `s = Stack_peek(s)` | Peek top (result in `->result`) |
 
 ### queue.nik
 | Function | Signature | Description |
 |---|---|---|
 | `Queue` | `Queue()` | Initialize FIFO queue |
 | `Queue_enqueue` | `q = Queue_enqueue(q, val)` | Enqueue value |
-| `Queue_dequeue` | `q = Queue_dequeue(q)` | Dequeue value (result in `.popped`) |
-| `Queue_peek` | `q = Queue_peek(q)` | Peek front (result in `.result`) |
+| `Queue_dequeue` | `q = Queue_dequeue(q)` | Dequeue value (result in `->popped`) |
+| `Queue_peek` | `q = Queue_peek(q)` | Peek front (result in `->result`) |
 
 ### priorityqueue.nik
 | Function | Signature | Description |
@@ -247,24 +247,24 @@ print ll.result;               // Return results are stored in .result
 |---|---|---|
 | `Trie` | `Trie()` | Initialize Trie |
 | `Trie_insert` | `tr = Trie_insert(tr, word)` | Insert word |
-| `Trie_search` | `tr = Trie_search(tr, word)` | Search (result in `.result`) |
-| `Trie_startsWith` | `tr = Trie_startsWith(tr, pre)` | Prefix search (result in `.result`) |
+| `Trie_search` | `tr = Trie_search(tr, word)` | Search (result in `->result`) |
+| `Trie_startsWith` | `tr = Trie_startsWith(tr, pre)` | Prefix search (result in `->result`) |
 
 ### bst.nik
 | Function | Signature | Description |
 |---|---|---|
 | `BST` | `BST()` | Initialize BST |
 | `BST_insert` | `tree = BST_insert(tree, val)` | Insert value |
-| `BST_search` | `tree = BST_search(tree, val)` | Search (result in `.result`) |
-| `BST_inorder` | `tree = BST_inorder(tree)` | In-order array (result in `.result`) |
+| `BST_search` | `tree = BST_search(tree, val)` | Search (result in `->result`) |
+| `BST_inorder` | `tree = BST_inorder(tree)` | In-order array (result in `->result`) |
 
 ### hashmap.nik
 | Function | Signature | Description |
 |---|---|---|
 | `HashMap` | `HashMap()` | Initialize array-backed map |
 | `HashMap_put` | `hm = HashMap_put(hm, k, v)` | Put key-value pair |
-| `HashMap_get` | `hm = HashMap_get(hm, k)` | Get value (result in `.result`) |
-| `HashMap_contains` | `hm = HashMap_contains(hm, k)` | Check key (result in `.result`) |
+| `HashMap_get` | `hm = HashMap_get(hm, k)` | Get value (result in `->result`) |
+| `HashMap_contains` | `hm = HashMap_contains(hm, k)` | Check key (result in `->result`) |
 
 ### graph.nik
 | Function | Signature | Description |
@@ -272,5 +272,127 @@ print ll.result;               // Return results are stored in .result
 | `Graph` | `Graph()` | Initialize directed graph |
 | `Graph_addNode` | `g = Graph_addNode(g, n)` | Add node |
 | `Graph_addEdge` | `g = Graph_addEdge(g, n1, n2)` | Add directed edge |
-| `Graph_getNeighbors` | `g = Graph_getNeighbors(g, n)` | Get neighbors (result in `.result`) |
+| `Graph_getNeighbors` | `g = Graph_getNeighbors(g, n)` | Get neighbors (result in `->result`) |
+
+### unittest.nik
+| Function | Signature | Description |
+|---|---|---|
+| `assert_true` | `assert_true(cond, msg)` | Assert condition is true |
+| `assert_false` | `assert_false(cond, msg)` | Assert condition is false |
+| `assert_eq` | `assert_eq(act, exp, msg)` | Assert two values are equal |
+| `test_report` | `test_report()` | Output total test suite results and reset stats |
+
+### set.nik
+| Function | Signature | Description |
+|---|---|---|
+| `Set` | `Set()` | Initialize unique Set collection |
+| `Set_add` | `s = Set_add(s, val)` | Add value to set |
+| `Set_remove` | `s = Set_remove(s, val)` | Remove value from set |
+| `Set_contains` | `Set_contains(s, val)` | Check if set contains value |
+| `Set_size` | `Set_size(s)` | Get count of elements in set |
+| `Set_toArray` | `s = Set_toArray(s)` | Retrieve set elements (result in `->result`) |
+
+### datetime.nik
+| Function | Signature | Description |
+|---|---|---|
+| `now` | `now()` | Get current epoch time (unix millisecond integer) |
+| `sleep` | `sleep(ms)` | Blocks execution for given milliseconds |
+| `format` | `format(unix_ms)` | Formats unix timestamp into human-readable string |
+| `benchmark` | `res = benchmark(f)` | Measures and prints execution elapsed time of function `f` |
+
+### hashing.nik
+| Function | Signature | Description |
+|---|---|---|
+| `djb2` | `djb2(str_val)` | Computes classic DJB2 hash of string |
+| `sdbm` | `sdbm(str_val)` | Computes classic SDBM hash of string |
+| `fnv1a` | `fnv1a(str_val)` | Computes 32-bit FNV-1a hash of string |
+
+### hashset.nik
+| Function | Signature | Description |
+|---|---|---|
+| `HashSet` | `HashSet()` | Initialize a unique HashSet |
+| `HashSet_add` | `hs = HashSet_add(hs, val)` | Add element to HashSet |
+| `HashSet_remove` | `hs = HashSet_remove(hs, val)` | Remove element from HashSet |
+| `HashSet_contains` | `HashSet_contains(hs, val)` | Check membership in HashSet |
+| `HashSet_size` | `HashSet_size(hs)` | Get size of HashSet |
+
+### bitmanip.nik
+| Function | Signature | Description |
+|---|---|---|
+| `get_bit` | `get_bit(val, idx)` | Gets bit value at index (0 or 1) |
+| `set_bit` | `set_bit(val, idx)` | Sets bit value to 1 at index |
+| `clear_bit` | `clear_bit(val, idx)` | Clears bit value to 0 at index |
+| `toggle_bit` | `toggle_bit(val, idx)` | Toggles bit value at index |
+| `count_ones` | `count_ones(val)` | Popcount (counts 1s in 64-bit integer) |
+| `count_zeros` | `count_zeros(val)` | Counts 0s in 64-bit integer |
+
+### bitset.nik
+| Function | Signature | Description |
+|---|---|---|
+| `BitSet` | `BitSet(num_bits)` | Allocates in-place BitSet in arena memory |
+| `BitSet_free` | `BitSet_free(bs)` | Frees the BitSet raw memory and struct |
+| `BitSet_set` | `bs = BitSet_set(bs, idx)` | Set bit to 1 at index |
+| `BitSet_clear` | `bs = BitSet_clear(bs, idx)` | Set bit to 0 at index |
+| `BitSet_toggle` | `bs = BitSet_toggle(bs, idx)` | Toggles bit at index |
+| `BitSet_test` | `BitSet_test(bs, idx)` | Check if bit is set at index |
+
+---
+
+## Time Keywords
+
+The keywords `time`, `now`, and `datetime` can be used in two ways:
+
+1. **Standalone**: Retrieves the current epoch time in milliseconds.
+   ```nikium
+   t = time;
+   print t;
+   ```
+2. **Timing block/expression**: Benchmarks the evaluation time of the expression that follows it.
+   ```nikium
+   result = time my_function();
+   ```
+
+---
+
+## Multi-Containers
+
+### multimap.nik / multihashmap.nik
+Associative containers mapping keys to multiple values.
+- `MultiMap()` / `MultiHashMap()`: Initialize a multimap.
+- `MultiMap_put(m, k, v)`: Put key-value pair.
+- `MultiMap_get(m, k)`: Retrieve array of values mapped to key (result in `->result`).
+- `MultiMap_contains(m, k)`: Check if key exists (result in `->result`).
+- `MultiMap_remove(m, k, v)`: Remove single occurrence of `v` under key `k`.
+- `MultiMap_removeAll(m, k)`: Remove key completely.
+- `MultiMap_size(m)`: Get total number of values across all keys.
+- `MultiMap_keys(m)`: Get list of unique keys (result in `->result`).
+
+### multiset.nik / multihashset.nik
+Sets that allow duplicate elements.
+- `MultiSet()` / `MultiHashSet()`: Initialize a multiset.
+- `MultiSet_add(s, val)`: Add element.
+- `MultiSet_remove(s, val)`: Remove single occurrence of element.
+- `MultiSet_removeAll(s, val)`: Remove all occurrences of element.
+- `MultiSet_contains(s, val)`: Check if element exists.
+- `MultiSet_count(s, val)`: Retrieve number of occurrences of element.
+- `MultiSet_size(s)`: Retrieve total number of elements.
+- `MultiSet_clear(s)`: Empty the multiset.
+- `MultiSet_toArray(s)`: Convert multiset elements to array (result in `->result`).
+
+---
+
+## JSON Builtins
+
+- `json_stringify(obj)`: Serializes a Nikium object (null, integer, boolean, string, array, or hash) into a JSON-encoded string.
+- `json_parse(json_str)`: Deserializes a JSON-encoded string into the corresponding Nikium objects.
+
+---
+
+## CLI Arguments
+
+- `ARGV`: A globally accessible array containing all command-line arguments passed to the script after the filename.
+
+
+
+
 

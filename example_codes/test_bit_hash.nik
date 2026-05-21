@@ -1,0 +1,58 @@
+load "stdlib/unittest.nik";
+load "stdlib/hashing.nik";
+load "stdlib/hashset.nik";
+load "stdlib/bitmanip.nik";
+load "stdlib/bitset.nik";
+
+print "===== Testing Hashing =====";
+h1 = djb2("hello");
+h2 = djb2("world");
+print "djb2('hello'): " + str(h1);
+print "djb2('world'): " + str(h2);
+assert_false(h1 == h2, "djb2 hashes should differ");
+
+f1 = fnv1a("test");
+f2 = fnv1a("test");
+f3 = fnv1a("tset");
+print "fnv1a('test'): " + str(f1);
+assert_eq(f1, f2, "fnv1a should be deterministic");
+assert_false(f1 == f3, "fnv1a should differ for anagrams");
+
+print "\n===== Testing HashSet =====";
+hs = HashSet();
+hs = HashSet_add(hs, 100);
+hs = HashSet_add(hs, 200);
+assert_true(HashSet_contains(hs, 100), "HashSet should contain 100");
+assert_false(HashSet_contains(hs, 300), "HashSet should not contain 300");
+
+print "\n===== Testing BitManip =====";
+val = 5; // binary 101
+assert_eq(get_bit(val, 0), 1, "bit 0 of 5 should be 1");
+assert_eq(get_bit(val, 1), 0, "bit 1 of 5 should be 0");
+assert_eq(get_bit(val, 2), 1, "bit 2 of 5 should be 1");
+
+val2 = set_bit(val, 1); // should become 7 (binary 111)
+assert_eq(val2, 7, "setting bit 1 of 5 should yield 7");
+
+val3 = clear_bit(val, 0); // should become 4 (binary 100)
+assert_eq(val3, 4, "clearing bit 0 of 5 should yield 4");
+
+print "popcount of 7: " + str(count_ones(7));
+assert_eq(count_ones(7), 3, "7 has three 1 bits");
+
+print "\n===== Testing BitSet =====";
+bs = BitSet(100); // 100 bits, 2 words
+bs = BitSet_set(bs, 10);
+bs = BitSet_set(bs, 70);
+
+assert_true(BitSet_test(bs, 10), "Bit 10 should be set");
+assert_true(BitSet_test(bs, 70), "Bit 70 should be set");
+assert_false(BitSet_test(bs, 50), "Bit 50 should not be set");
+
+bs = BitSet_clear(bs, 10);
+assert_false(BitSet_test(bs, 10), "Bit 10 should be cleared");
+
+BitSet_free(bs);
+
+print "\n===== Unittest Summary =====";
+test_report();

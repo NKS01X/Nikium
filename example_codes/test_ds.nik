@@ -7,6 +7,8 @@ load "stdlib/trie.nik";
 load "stdlib/bst.nik";
 load "stdlib/hashmap.nik";
 load "stdlib/graph.nik";
+load "stdlib/arrayutils.nik";
+
 
 print "===== LinkedList =====";
 ll = LinkedList();
@@ -14,11 +16,11 @@ ll = LinkedList_push(ll, 10);
 ll = LinkedList_push(ll, 20);
 ll = LinkedList_push(ll, 30);
 ll = LinkedList_toArray(ll);
-print ll.result;
+print ll->result;
 ll = LinkedList_popFront(ll);
-print "popped:" + str(ll.popped);
+print "popped:" + str(ll->popped);
 ll = LinkedList_toArray(ll);
-print ll.result;
+print ll->result;
 
 print "\n===== DoublyLinkedList =====";
 dll = DoublyLinkedList();
@@ -26,13 +28,13 @@ dll = DoublyLinkedList_push(dll, 100);
 dll = DoublyLinkedList_push(dll, 200);
 dll = DoublyLinkedList_pushFront(dll, 50);
 dll = DoublyLinkedList_toArray(dll);
-print dll.result;
+print dll->result;
 dll = DoublyLinkedList_popBack(dll);
-print "poppedBack:" + str(dll.popped);
+print "poppedBack:" + str(dll->popped);
 dll = DoublyLinkedList_popFront(dll);
-print "poppedFront:" + str(dll.popped);
+print "poppedFront:" + str(dll->popped);
 dll = DoublyLinkedList_toArray(dll);
-print dll.result;
+print dll->result;
 
 print "\n===== Stack =====";
 s = Stack();
@@ -40,18 +42,18 @@ s = Stack_push(s, 1);
 s = Stack_push(s, 2);
 s = Stack_push(s, 3);
 s = Stack_peek(s);
-print "peek:" + str(s.result);
+print "peek:" + str(s->result);
 s = Stack_pop(s);
-print "popped:" + str(s.popped);
+print "popped:" + str(s->popped);
 
 print "\n===== Queue =====";
 q = Queue();
 q = Queue_enqueue(q, "a");
 q = Queue_enqueue(q, "b");
 q = Queue_peek(q);
-print "peek:" + str(q.result);
+print "peek:" + str(q->result);
 q = Queue_dequeue(q);
-print "dequeued:" + str(q.popped);
+print "dequeued:" + str(q->popped);
 
 print "\n===== PriorityQueue =====";
 pq = PriorityQueue();
@@ -66,11 +68,11 @@ tr = Trie();
 tr = Trie_insert(tr, "hello");
 tr = Trie_insert(tr, "help");
 tr = Trie_search(tr, "hello");
-print "search 'hello': " + str(tr.result);
+print "search 'hello': " + str(tr->result);
 tr = Trie_search(tr, "hell");
-print "search 'hell': " + str(tr.result);
+print "search 'hell': " + str(tr->result);
 tr = Trie_startsWith(tr, "hel");
-print "startsWith 'hel': " + str(tr.result);
+print "startsWith 'hel': " + str(tr->result);
 
 print "\n===== BST =====";
 tree = BST();
@@ -79,19 +81,19 @@ tree = BST_insert(tree, 5);
 tree = BST_insert(tree, 15);
 tree = BST_inorder(tree);
 print "BST inOrder:";
-print tree.result;
+print tree->result;
 tree = BST_search(tree, 5);
-print "search 5: " + str(tree.result);
+print "search 5: " + str(tree->result);
 
 print "\n===== HashMap =====";
 hm = HashMap();
 hm = HashMap_put(hm, "key1", "val1");
 hm = HashMap_put(hm, "key2", "val2");
 hm = HashMap_get(hm, "key1");
-print "get key1: " + str(hm.result);
+print "get key1: " + str(hm->result);
 hm = HashMap_remove(hm, "key1");
 hm = HashMap_get(hm, "key1");
-print "get key1 after remove: " + str(hm.result);
+print "get key1 after remove: " + str(hm->result);
 
 print "\n===== Graph =====";
 g = Graph();
@@ -100,4 +102,11 @@ g = Graph_addNode(g, "B");
 g = Graph_addEdge(g, "A", "B");
 g = Graph_getNeighbors(g, "A");
 print "neighbors of A: ";
-print g.result;
+print g->result;
+
+print "\n===== Sorting =====";
+arr = [5, 2, 9, 1, 5, 6];
+print "Original: " + str(arr);
+print "Sorted (asc): " + str(sort(arr));
+print "Sorted (desc): " + str(sortBy(arr, fn(a, b) { return a > b; }));
+

@@ -1,0 +1,76 @@
+print "=== 05 Memory Management Example ===";
+
+// 1. Struct declaration with Constructor and Destructor
+Person = struct {
+    name: string,
+    age: int,
+
+    // Constructor: name matches struct variable
+    Person: fn() {
+        print "Person constructor called!";
+    },
+
+    // Destructor: prefixed with tilde
+    ~Person: fn() {
+        print "Person destructor called!";
+    }
+};
+
+// 2. Stack Allocation
+print "--- Testing Stack Allocation ---";
+for (i = 0; i < 1; ++i) {
+    Person p1();
+    p1.name = "Alice";
+    p1.age = 30;
+    print "Stack person name: " + p1.name;
+    print "Stack person age: " + str(p1.age);
+    print "Leaving block scope (Alice will be destructed)...";
+}
+
+// 3. Heap Allocation (using new and ->)
+print "--- Testing Heap Allocation ---";
+Person* p2 = new Person();
+p2->name = "Bob";
+p2->age = 25;
+print "Heap person name: " + p2->name;
+print "Heap person age: " + str(p2->age);
+
+print "Manually freeing heap person:";
+free(p2); // Executes destructor and releases memory
+
+// 4. Low-level Direct Arena Memory Operations
+print "--- Testing Low-Level Memory APIs ---";
+
+// Check initial memory stats
+stats = mem_stats();
+print "Initial heap size: " + str(stats["heap_size"]);
+print "Initial used bytes: " + str(stats["used_bytes"]);
+
+// Allocate 64 bytes in raw arena
+raw_ptr = mem_alloc(64);
+print "Allocated raw pointer at: " + str(raw_ptr);
+
+// Write integer to raw pointer at offset 0
+mem_write(raw_ptr, 0, 12345);
+
+// Write integer to raw pointer at offset 8 (64-bit boundary)
+mem_write(raw_ptr, 8, 67890);
+
+// Read the values back
+val1 = mem_read(raw_ptr, 0);
+val2 = mem_read(raw_ptr, 8);
+print "Value at offset 0: " + str(val1);
+print "Value at offset 8: " + str(val2);
+
+// Show stats after allocation
+stats2 = mem_stats();
+print "Used bytes after allocation: " + str(stats2["used_bytes"]);
+
+// Free the raw pointer
+mem_free(raw_ptr);
+print "Freed raw pointer.";
+
+stats3 = mem_stats();
+print "Used bytes after freeing: " + str(stats3["used_bytes"]);
+
+print "=== End Memory Management Example ===";

@@ -1,0 +1,108 @@
+print "=== 09 Standard Library Demo ===";
+
+// 1. Load standard library modules
+load "stdlib/math.nik";
+load "stdlib/stringutils.nik";
+load "stdlib/arrayutils.nik";
+load "stdlib/multimap.nik";
+load "stdlib/multiset.nik";
+
+// 2. Math module demo
+print "--- Math module ---";
+print "Absolute value of -15:";
+print abs(-15);
+
+print "Power (2^5):";
+print pow(2, 5);
+
+print "Min of 8 and 3:";
+print min(8, 3);
+
+print "Clamp 25 between 0 and 10:";
+print clamp(25, 0, 10);
+
+// 3. StringUtils module demo
+print "--- StringUtils module ---";
+str_input = "  hello Nikium world  ";
+
+print "Original string:";
+print str_input;
+
+print "Trimmed string:";
+trimmed = trim(str_input);
+print trimmed;
+
+print "Uppercase trimmed:";
+print upper(trimmed);
+
+print "Lowercase trimmed:";
+print lower(trimmed);
+
+print "Repeating '*' 5 times:";
+print repeat("*", 5);
+
+print "Splitting string by space:";
+print split(trimmed, " ");
+
+// 4. ArrayUtils module demo
+print "--- ArrayUtils module ---";
+numbers = [1, 2, 3, 4, 5];
+
+print "Original numbers:";
+print numbers;
+
+print "Sum of numbers:";
+print sum(numbers);
+
+print "Reversed numbers:";
+print reverse(numbers);
+
+print "Does numbers contain 3?";
+print contains(numbers, 3);
+
+print "Does numbers contain 10?";
+print contains(numbers, 10);
+
+// Higher order functions (using closure functions)
+doubled = map(numbers, fn(x) { return x * 2; });
+print "Doubled numbers:";
+print doubled;
+
+evens = filter(numbers, fn(x) { return x % 2 == 0; });
+print "Even numbers only:";
+print evens;
+
+// 5. Time Keywords demo
+print "--- Time Keywords ---";
+t = time;
+n = now;
+d = datetime;
+print "Current time epoch (ms):";
+print t;
+print "Benchmarking block execution:";
+res = time fn() {
+    i = 0;
+    while (i < 5000) {
+        ++i;
+    }
+    return i;
+}();
+
+// 6. MultiMap / MultiSet demo
+print "--- Multi-Containers ---";
+mm = MultiMap();
+mm = MultiMap_put(mm, "letters", "a");
+mm = MultiMap_put(mm, "letters", "b");
+mm = MultiMap_put(mm, "letters", "a");
+print "MultiMap elements for 'letters':";
+mm = MultiMap_get(mm, "letters");
+print mm->result;
+
+ms = MultiSet();
+ms = MultiSet_add(ms, "cat");
+ms = MultiSet_add(ms, "dog");
+ms = MultiSet_add(ms, "cat");
+print "MultiSet count of 'cat':";
+print MultiSet_count(ms, "cat");
+
+print "=== End Standard Library Demo ===";

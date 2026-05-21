@@ -1,0 +1,40 @@
+print "=== 02 Control Flow Example ===";
+
+// 1. If-Else conditionals
+x = 15;
+if (x > 20) {
+    print "x is greater than 20";
+} else {
+    if (x > 10) {
+        print "x is between 11 and 20";
+    } else {
+        print "x is 10 or less";
+    }
+}
+
+// 2. While loop with break/continue
+print "While loop demo:";
+count = 0;
+while (count < 10) {
+    ++count;
+    if (count == 3) {
+        print "Skipping 3";
+        continue;
+    }
+    if (count == 6) {
+        print "Breaking at 6";
+        break;
+    }
+    print count;
+}
+
+// 3. For loop with scope-localized execution (prevent scope leak)
+print "For loop demo (localized scope):";
+for (i = 0; i < 3; ++i) {
+    print "Loop index: " + str(i);
+}
+
+// i is cleaned up here by loopEnv cleanup. Let's demonstrate.
+// Trying to access 'i' here will raise "identifier not found: i" error.
+// We can use a check or wrap it.
+print "=== End Control Flow Example ===";

@@ -1,0 +1,82 @@
+load "stdlib/unittest.nik";
+load "stdlib/multimap.nik";
+load "stdlib/multihashmap.nik";
+load "stdlib/multiset.nik";
+load "stdlib/multihashset.nik";
+
+print "===== Testing Time Keywords =====";
+t1 = time;
+n1 = now;
+d1 = datetime;
+
+assert_true(t1 > 0, "time should be positive integer");
+assert_true(n1 >= t1, "now should be >= time");
+assert_true(d1 >= n1, "datetime should be >= now");
+
+// Test timed block execution
+f = fn() {
+    i = 0;
+    while (i < 10000) {
+        ++i;
+    }
+    return i;
+};
+
+res = time f();
+assert_eq(res, 10000, "benchmarked function should return 10000");
+
+print "===== Testing MultiMap =====";
+mm = MultiMap();
+mm = MultiMap_put(mm, "fruits", "apple");
+mm = MultiMap_put(mm, "fruits", "banana");
+mm = MultiMap_put(mm, "veggies", "carrot");
+
+assert_eq(MultiMap_size(mm), 3, "MultiMap size should be 3");
+
+mm = MultiMap_get(mm, "fruits");
+assert_eq(len(mm->result), 2, "fruits array size should be 2");
+
+mm = MultiMap_contains(mm, "veggies");
+assert_true(mm->result, "should contain veggies");
+
+mm = MultiMap_remove(mm, "fruits", "apple");
+mm = MultiMap_get(mm, "fruits");
+assert_eq(len(mm->result), 1, "fruits array size should be 1 after removing apple");
+assert_eq(mm->result[0], "banana", "remaining fruit should be banana");
+
+mm = MultiMap_removeAll(mm, "fruits");
+mm = MultiMap_contains(mm, "fruits");
+assert_false(mm->result, "should not contain fruits after removeAll");
+
+print "===== Testing MultiSet =====";
+ms = MultiSet();
+ms = MultiSet_add(ms, "apple");
+ms = MultiSet_add(ms, "apple");
+ms = MultiSet_add(ms, "banana");
+
+assert_eq(MultiSet_size(ms), 3, "MultiSet size should be 3");
+assert_eq(MultiSet_count(ms, "apple"), 2, "apple count should be 2");
+assert_true(MultiSet_contains(ms, "banana"), "should contain banana");
+
+ms = MultiSet_remove(ms, "apple");
+assert_eq(MultiSet_count(ms, "apple"), 1, "apple count should be 1 after remove");
+
+ms = MultiSet_toArray(ms);
+print "MultiSet elements:";
+print ms->result;
+
+print "===== Testing MultiHashMap =====";
+mhm = MultiHashMap();
+mhm = MultiHashMap_put(mhm, "k1", "v1");
+mhm = MultiHashMap_put(mhm, "k1", "v2");
+mhm = MultiHashMap_get(mhm, "k1");
+assert_eq(len(mhm->result), 2, "MultiHashMap should support multiple values");
+
+print "===== Testing MultiHashSet =====";
+mhs = MultiHashSet();
+mhs = MultiHashSet_add(mhs, "item");
+mhs = MultiHashSet_add(mhs, "item");
+assert_eq(MultiHashSet_count(mhs, "item"), 2, "MultiHashSet item count should be 2");
+
+print "\n===== Unittest Summary =====";
+test_report();

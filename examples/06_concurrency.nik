@@ -1,0 +1,23 @@
+print "=== 06 Concurrency Example ===";
+
+// Define a long running task
+long_task = fn() {
+    print "Background task started...";
+    time_sleep(200); // sleep for 200ms
+    print "Background task finished work.";
+    return "Task Result Data";
+};
+
+print "Spawning background task:";
+task_id = spawn(long_task);
+print "Task spawned with ID: " + str(task_id);
+
+print "Doing some other work in the main thread...";
+time_sleep(50);
+print "Main thread work done. Awaiting task result:";
+
+// Await blocks until the background task returns
+result = await(task_id);
+print "Received result: " + result;
+
+print "=== End Concurrency Example ===";

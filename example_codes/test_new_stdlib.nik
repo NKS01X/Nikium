@@ -1,0 +1,40 @@
+load "stdlib/unittest.nik";
+load "stdlib/set.nik";
+load "stdlib/datetime.nik";
+
+print "===== Testing Set =====";
+s = Set();
+s = Set_add(s, "apple");
+s = Set_add(s, "banana");
+s = Set_add(s, "apple"); // Duplicate, should not increase size
+
+assert_eq(Set_size(s), 2, "Set size should be 2 after adding apple, banana, apple");
+assert_true(Set_contains(s, "banana"), "Set should contain banana");
+assert_false(Set_contains(s, "orange"), "Set should not contain orange");
+
+s = Set_remove(s, "banana");
+assert_eq(Set_size(s), 1, "Set size should be 1 after removing banana");
+
+print "Set elements:";
+s = Set_toArray(s);
+print s->result;
+
+print "\n===== Testing Datetime & Benchmarking =====";
+current = now();
+print "Current epoch: " + str(current);
+print "Formatted: " + format(current);
+
+print "Benchmarking simple calculation loop...";
+test_fn = fn() {
+    i = 0;
+    while (i < 1000) {
+        ++i;
+    }
+    return i;
+};
+
+loop_count = benchmark(test_fn);
+assert_eq(loop_count, 1000, "Benchmarked loop should run 1000 times");
+
+print "\n===== Unittest Summary =====";
+test_report();

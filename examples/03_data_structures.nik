@@ -1,0 +1,53 @@
+print "=== 03 Data Structures Example ===";
+
+// 1. Arrays (First-class primitives, O(1) bounds)
+arr = [10, 20, 30];
+print "Initial array:";
+print arr;
+print "Length of array:";
+print len(arr);
+
+// Index access
+print "First element:";
+print arr[0];
+
+// Push (returns new array)
+arr2 = push(arr, 40);
+print "New array after push:";
+print arr2;
+print "Original array remains unchanged (immutable slice-style):";
+print arr;
+
+// 2. Hashes (Key-value maps)
+config = {"host": "localhost", "port": 8080, "ssl": false};
+print "Initial hash:";
+print config;
+print "Port number:";
+print config["port"];
+
+// Checking key existence
+print "Has ssl key?";
+print has_key(config, "ssl");
+print "Has password key?";
+print has_key(config, "password");
+
+// Getting keys and values
+print "Config keys:";
+print keys(config);
+print "Config values:";
+print values(config);
+
+// Set key (returns new hash)
+config2 = set(config, "ssl", true);
+config3 = set(config2, "timeout", 30);
+print "Updated hash (config3):";
+print config3;
+print "Original hash (config) remains unchanged:";
+print config;
+
+// Delete key (returns new hash)
+config4 = delete_key(config3, "port");
+print "Config after deleting port:";
+print config4;
+
+print "=== End Data Structures Example ===";

@@ -98,6 +98,33 @@ Support for standard arithmetic is coupled with deep bitwise logic. Bitwise shif
 
 **Logical Short-Circuiting**: `&&` and `||` evaluate lazily in Nikium, stopping execution tree walk the exact moment truth states are known.
 
+### ⏱️ 4. Time Keywords & Benchmarking
+
+The language provides native `time`, `now`, and `datetime` keywords for epoch timestamp retrieval and block execution timing.
+
+*   **Epoch Retrieval**:
+    ```nikium
+    t = now; // current time in milliseconds
+    ```
+*   **Expression Benchmarking**:
+    ```nikium
+    result = time my_slow_function(); // evaluates and prints "Benchmark elapsed time: X ms"
+    ```
+
+### 🌐 5. JSON Builtins & CLI Arguments
+
+Production scripts can parse and generate JSON payloads, and access command-line arguments.
+
+*   **JSON Serialization/Deserialization**:
+    ```nikium
+    json_str = json_stringify({"name": "Nikium", "ver": 1});
+    obj = json_parse(json_str);
+    ```
+*   **CLI Arguments**:
+    ```nikium
+    print ARGV; // array of arguments passed after the script filename
+    ```
+
 ---
 
 ## 🔁 3. Control Flows and Logic Arrays
@@ -141,6 +168,8 @@ Nikium incorporates a dynamic file-loading standard library approach. By calling
 | `math.nik` | Min, Max, Pow, Clamp | O(1) mathematical bindings |
 | `stringutils`| Upper, Repeat, Split | Native `[]byte` pointer mapping |
 | `arrayutils`| Sum, Reverse, IndexOf| Direct native slice iteration |
+| `multimap.nik`| MultiMap, MultiHashMap | O(1) multi-value associative arrays |
+| `multiset.nik`| MultiSet, MultiHashSet | O(1) element multiplicity counting |
 
 ---
 

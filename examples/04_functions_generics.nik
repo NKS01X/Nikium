@@ -1,0 +1,52 @@
+print "=== 04 Functions & Generics Example ===";
+
+// 1. Basic Functions
+add = fn(a, b) {
+    return a + b;
+};
+
+result = add(5, 7);
+print "Basic function call (add(5, 7)):";
+print result;
+
+// 2. Closures (Functions capturing their enclosing environment)
+new_adder = fn(x) {
+    return fn(y) {
+        return x + y;
+    };
+};
+
+add_ten = new_adder(10);
+print "Closure call (add_ten(5)):";
+print add_ten(5); // should output 15
+
+add_twenty = new_adder(20);
+print "Closure call (add_twenty(5)):";
+print add_twenty(5); // should output 25
+
+// 3. Generic Functions (C++ style generic templates)
+generic<T> identity = fn(a) {
+    return a;
+};
+
+// Calling generic functions with type arguments
+print "Generic function call with int:";
+int_val = identity<int>(42);
+print int_val;
+
+print "Generic function call with string:";
+str_val = identity<string>("Nikium generics!");
+print str_val;
+
+// Another generic function
+generic<T> make_pair = fn(a) {
+    return [a, a];
+};
+
+print "Generic pair of ints:";
+print make_pair<int>(99);
+
+print "Generic pair of strings:";
+print make_pair<string>("hello");
+
+print "=== End Functions & Generics Example ===";
