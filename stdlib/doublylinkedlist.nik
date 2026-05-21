@@ -1,112 +1,122 @@
-// Doubly Linked List - array-backed, no index assignment
-load "stdlib/dsutil.nik";
+// Doubly Linked List - pointer-based O(1) heap allocation
+
+DLLNode = struct {
+    value: "",
+    next: NULL,
+    prev: NULL
+};
+
+DLLStruct = struct {
+    head: NULL,
+    tail: NULL,
+    size: 0,
+    popped: "",
+    result: ""
+};
 
 DoublyLinkedList = fn() {
-    return struct {
-        data: [],
-        prevs: [],
-        nexts: [],
-        head: -1,
-        tail: -1,
-        size: 0,
-        popped: "",
-        result: ""
-    };
+    DLLStruct* l = new DLLStruct();
+    l->head = NULL;
+    l->tail = NULL;
+    l->size = 0;
+    l->popped = "";
+    l->result = "";
+    return l;
 };
 
 DoublyLinkedList_push = fn(list, value) {
-    idx = len(list.data);
-    list.data = push(list.data, value);
-    list.prevs = push(list.prevs, list.tail);
-    list.nexts = push(list.nexts, -1);
-    if (list.head == -1) {
-        list.head = idx;
+    DLLNode* n = new DLLNode();
+    n->value = value;
+    n->next = NULL;
+    n->prev = list->tail;
+    if (list->head == NULL) {
+        list->head = n;
     } else {
-        list.nexts = _setAt(list.nexts, list.tail, idx);
+        list->tail->next = n;
     }
-    list.tail = idx;
-    list.size = list.size + 1;
+    list->tail = n;
+    list->size = list->size + 1;
     return list;
 };
 
 DoublyLinkedList_pushFront = fn(list, value) {
-    idx = len(list.data);
-    list.data = push(list.data, value);
-    list.prevs = push(list.prevs, -1);
-    list.nexts = push(list.nexts, list.head);
-    if (list.tail == -1) {
-        list.tail = idx;
+    DLLNode* n = new DLLNode();
+    n->value = value;
+    n->next = list->head;
+    n->prev = NULL;
+    if (list->tail == NULL) {
+        list->tail = n;
     } else {
-        list.prevs = _setAt(list.prevs, list.head, idx);
+        list->head->prev = n;
     }
-    list.head = idx;
-    list.size = list.size + 1;
+    list->head = n;
+    list->size = list->size + 1;
     return list;
 };
 
 DoublyLinkedList_popBack = fn(list) {
-    if (list.tail == -1) {
-        list.popped = "";
+    if (list->tail == NULL) {
+        list->popped = "";
         return list;
     }
-    val = list.data[list.tail];
-    prev = list.prevs[list.tail];
-    if (prev == -1) {
-        list.head = -1;
-        list.tail = -1;
+    DLLNode* n = list->tail;
+    val = n->value;
+    list->tail = n->prev;
+    if (list->tail == NULL) {
+        list->head = NULL;
     } else {
-        list.nexts = _setAt(list.nexts, prev, -1);
-        list.tail = prev;
+        list->tail->next = NULL;
     }
-    list.size = list.size - 1;
-    list.popped = val;
+    list->size = list->size - 1;
+    list->popped = val;
+    free(n);
     return list;
 };
 
 DoublyLinkedList_popFront = fn(list) {
-    if (list.head == -1) {
-        list.popped = "";
+    if (list->head == NULL) {
+        list->popped = "";
         return list;
     }
-    val = list.data[list.head];
-    nxt = list.nexts[list.head];
-    if (nxt == -1) {
-        list.head = -1;
-        list.tail = -1;
+    DLLNode* n = list->head;
+    val = n->value;
+    list->head = n->next;
+    if (list->head == NULL) {
+        list->tail = NULL;
     } else {
-        list.prevs = _setAt(list.prevs, nxt, -1);
-        list.head = nxt;
+        list->head->prev = NULL;
     }
-    list.size = list.size - 1;
-    list.popped = val;
+    list->size = list->size - 1;
+    list->popped = val;
+    free(n);
     return list;
 };
 
 DoublyLinkedList_toArray = fn(list) {
     res = [];
-    curr = list.head;
-    while (curr != -1) {
-        res = push(res, list.data[curr]);
-        curr = list.nexts[curr];
+    DLLNode* curr = list->head;
+    while (curr != NULL) {
+        res = push(res, curr->value);
+        curr = curr->next;
     }
-    list.result = res;
+    list->result = res;
     return list;
 };
 
 DoublyLinkedList_peek = fn(list) {
-    if (list.head == -1) {
-        list.result = "";
+    if (list->head == NULL) {
+        list->result = "";
         return list;
     }
-    list.result = list.data[list.head];
+    list->result = list->head->value;
     return list;
 };
 
 DoublyLinkedList_peekBack = fn(list) {
-    if (list.tail == -1) {
-        list.result = "";
+    if (list->tail == NULL) {
+        list->result = "";
         return list;
     }
-    list.result = list.data[list.tail];
+    list->result = list->tail->value;
     return list;
 };

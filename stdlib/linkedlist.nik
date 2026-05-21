@@ -1,100 +1,112 @@
-// Singly Linked List - array-backed, no index assignment
-load "stdlib/dsutil.nik";
+// Singly Linked List - pointer-based O(1) heap allocation
+
+LinkedListNode = struct {
+    value: "",
+    next: NULL
+};
+
+LinkedListStruct = struct {
+    head: NULL,
+    tail: NULL,
+    size: 0,
+    popped: "",
+    result: ""
+};
 
 LinkedList = fn() {
-    return struct {
-        data: [],
-        nexts: [],
-        head: -1,
-        tail: -1,
-        size: 0,
-        popped: "",
-        result: ""
-    };
+    LinkedListStruct* l = new LinkedListStruct();
+    l->head = NULL;
+    l->tail = NULL;
+    l->size = 0;
+    l->popped = "";
+    l->result = "";
+    return l;
 };
 
 LinkedList_push = fn(list, value) {
-    idx = len(list.data);
-    list.data = push(list.data, value);
-    list.nexts = push(list.nexts, -1);
-    if (list.head == -1) {
-        list.head = idx;
-        list.tail = idx;
+    LinkedListNode* n = new LinkedListNode();
+    n->value = value;
+    n->next = NULL;
+    if (list->head == NULL) {
+        list->head = n;
+        list->tail = n;
     } else {
-        list.nexts = _setAt(list.nexts, list.tail, idx);
-        list.tail = idx;
+        list->tail->next = n;
+        list->tail = n;
     }
-    list.size = list.size + 1;
+    list->size = list->size + 1;
     return list;
 };
 
 LinkedList_pushFront = fn(list, value) {
-    idx = len(list.data);
-    list.data = push(list.data, value);
-    list.nexts = push(list.nexts, list.head);
-    if (list.head == -1) {
-        list.tail = idx;
+    LinkedListNode* n = new LinkedListNode();
+    n->value = value;
+    n->next = list->head;
+    if (list->head == NULL) {
+        list->tail = n;
     }
-    list.head = idx;
-    list.size = list.size + 1;
+    list->head = n;
+    list->size = list->size + 1;
     return list;
 };
 
 LinkedList_popFront = fn(list) {
-    if (list.head == -1) {
-        list.popped = "";
+    if (list->head == NULL) {
+        list->popped = "";
         return list;
     }
-    val = list.data[list.head];
-    list.head = list.nexts[list.head];
-    if (list.head == -1) {
-        list.tail = -1;
+    LinkedListNode* n = list->head;
+    val = n->value;
+    list->head = n->next;
+    if (list->head == NULL) {
+        list->tail = NULL;
     }
-    list.size = list.size - 1;
-    list.popped = val;
+    list->size = list->size - 1;
+    list->popped = val;
+    free(n);
     return list;
 };
 
 LinkedList_peek = fn(list) {
-    if (list.head == -1) {
-        list.result = "";
+    if (list->head == NULL) {
+        list->result = "";
         return list;
     }
-    list.result = list.data[list.head];
+    list->result = list->head->value;
     return list;
 };
 
 LinkedList_peekBack = fn(list) {
-    if (list.tail == -1) {
-        list.result = "";
+    if (list->tail == NULL) {
+        list->result = "";
         return list;
     }
-    list.result = list.data[list.tail];
+    list->result = list->tail->value;
     return list;
 };
 
 LinkedList_toArray = fn(list) {
     res = [];
-    curr = list.head;
-    while (curr != -1) {
-        res = push(res, list.data[curr]);
-        curr = list.nexts[curr];
+    LinkedListNode* curr = list->head;
+    while (curr != NULL) {
+        res = push(res, curr->value);
+        curr = curr->next;
     }
-    list.result = res;
+    list->result = res;
     return list;
 };
 
 LinkedList_get = fn(list, index) {
-    curr = list.head;
+    LinkedListNode* curr = list->head;
     i = 0;
-    while (curr != -1) {
+    while (curr != NULL) {
         if (i == index) {
-            list.result = list.data[curr];
+            list->result = curr->value;
             return list;
         }
-        curr = list.nexts[curr];
-        i = i + 1;
+        curr = curr->next;
+        ++i;
     }
-    list.result = "";
+    list->result = "";
     return list;
 };

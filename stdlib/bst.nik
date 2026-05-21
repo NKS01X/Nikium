@@ -1,104 +1,91 @@
-// Binary Search Tree - parallel arrays, no index assignment
-load "stdlib/dsutil.nik";
+// Binary Search Tree - pointer-based O(log N) average heap allocation
+
+BSTNode = struct {
+    val: "",
+    left: NULL,
+    right: NULL
+};
+
+BSTStruct = struct {
+    root: NULL,
+    result: ""
+};
 
 BST = fn() {
-    return struct {
-        vals: [],
-        lefts: [],
-        rights: [],
-        result: ""
-    };
+    BSTStruct* b = new BSTStruct();
+    b->root = NULL;
+    b->result = "";
+    return b;
+};
+
+_bst_insert_node = fn(node, value) {
+    if (node == NULL) {
+        BSTNode* n = new BSTNode();
+        n->val = value;
+        n->left = NULL;
+        n->right = NULL;
+        return n;
+    }
+    if (value < node->val) {
+        node->left = _bst_insert_node(node->left, value);
+    } else {
+        node->right = _bst_insert_node(node->right, value);
+    }
+    return node;
 };
 
 BST_insert = fn(bst, value) {
-    if (len(bst.vals) == 0) {
-        bst.vals = push(bst.vals, value);
-        bst.lefts = push(bst.lefts, -1);
-        bst.rights = push(bst.rights, -1);
-        return bst;
-    }
-    curr = 0;
-    while (true) {
-        if (value < bst.vals[curr]) {
-            if (bst.lefts[curr] == -1) {
-                idx = len(bst.vals);
-                bst.vals = push(bst.vals, value);
-                bst.lefts = push(bst.lefts, -1);
-                bst.rights = push(bst.rights, -1);
-                bst.lefts = _setAt(bst.lefts, curr, idx);
-                break;
-            } else {
-                curr = bst.lefts[curr];
-            }
-        } else {
-            if (bst.rights[curr] == -1) {
-                idx = len(bst.vals);
-                bst.vals = push(bst.vals, value);
-                bst.lefts = push(bst.lefts, -1);
-                bst.rights = push(bst.rights, -1);
-                bst.rights = _setAt(bst.rights, curr, idx);
-                break;
-            } else {
-                curr = bst.rights[curr];
-            }
-        }
-    }
+    bst->root = _bst_insert_node(bst->root, value);
     return bst;
+};
+
+_bst_search_node = fn(node, value) {
+    if (node == NULL) {
+        return false;
+    }
+    if (node->val == value) {
+        return true;
+    }
+    if (value < node->val) {
+        return _bst_search_node(node->left, value);
+    }
+    return _bst_search_node(node->right, value);
 };
 
 BST_search = fn(bst, value) {
-    if (len(bst.vals) == 0) {
-        bst.result = false;
-        return bst;
-    }
-    curr = 0;
-    while (curr != -1) {
-        if (bst.vals[curr] == value) {
-            bst.result = true;
-            return bst;
-        }
-        if (value < bst.vals[curr]) {
-            curr = bst.lefts[curr];
-        } else {
-            curr = bst.rights[curr];
-        }
-    }
-    bst.result = false;
+    bst->result = _bst_search_node(bst->root, value);
     return bst;
 };
 
+_bst_inorder_rec = fn(node, acc) {
+    if (node == NULL) {
+        return acc;
+    }
+    acc = _bst_inorder_rec(node->left, acc);
+    acc = push(acc, node->val);
+    acc = _bst_inorder_rec(node->right, acc);
+    return acc;
+};
+
 BST_inorder = fn(bst) {
-    res = [];
-    stk = [];
-    if (len(bst.vals) == 0) {
-        bst.result = res;
-        return bst;
-    }
-    curr = 0;
-    while (curr != -1 || len(stk) > 0) {
-        while (curr != -1) {
-            stk = push(stk, curr);
-            curr = bst.lefts[curr];
-        }
-        curr = stk[len(stk) - 1];
-        stk = _removeLast(stk);
-        res = push(res, bst.vals[curr]);
-        curr = bst.rights[curr];
-    }
-    bst.result = res;
+    bst->result = _bst_inorder_rec(bst->root, []);
     return bst;
 };
 
 BST_min = fn(bst) {
-    if (len(bst.vals) == 0) { return ""; }
-    curr = 0;
-    while (bst.lefts[curr] != -1) { curr = bst.lefts[curr]; }
-    return bst.vals[curr];
+    if (bst->root == NULL) { return ""; }
+    BSTNode* curr = bst->root;
+    while (curr->left != NULL) {
+        curr = curr->left;
+    }
+    return curr->val;
 };
 
 BST_max = fn(bst) {
-    if (len(bst.vals) == 0) { return ""; }
-    curr = 0;
-    while (bst.rights[curr] != -1) { curr = bst.rights[curr]; }
-    return bst.vals[curr];
+    if (bst->root == NULL) { return ""; }
+    BSTNode* curr = bst->root;
+    while (curr->right != NULL) {
+        curr = curr->right;
+    }
+    return curr->val;
 };

@@ -1,9 +1,10 @@
 map = fn(arr, f) {
     result = [];
     i = 0;
-    while i < len(arr) {
+    l = len(arr);
+    while i < l {
         result = push(result, f(arr[i]));
-        i = i + 1;
+        ++i;
     }
     return result;
 };
@@ -11,11 +12,12 @@ map = fn(arr, f) {
 filter = fn(arr, pred) {
     result = [];
     i = 0;
-    while i < len(arr) {
+    l = len(arr);
+    while i < l {
         if pred(arr[i]) {
             result = push(result, arr[i]);
         }
-        i = i + 1;
+        ++i;
     }
     return result;
 };
@@ -23,20 +25,22 @@ filter = fn(arr, pred) {
 reduce = fn(arr, f, init) {
     acc = init;
     i = 0;
-    while i < len(arr) {
+    l = len(arr);
+    while i < l {
         acc = f(acc, arr[i]);
-        i = i + 1;
+        ++i;
     }
     return acc;
 };
 
 contains = fn(arr, val) {
     i = 0;
-    while i < len(arr) {
+    l = len(arr);
+    while i < l {
         if arr[i] == val {
             return true;
         }
-        i = i + 1;
+        ++i;
     }
     return false;
 };
@@ -44,9 +48,10 @@ contains = fn(arr, val) {
 sum = fn(arr) {
     total = 0;
     i = 0;
-    while i < len(arr) {
+    l = len(arr);
+    while i < l {
         total = total + arr[i];
-        i = i + 1;
+        ++i;
     }
     return total;
 };
@@ -68,7 +73,108 @@ indexOf = fn(arr, val) {
         if arr[i] == val {
             return i;
         }
-        i = i + 1;
+        ++i;
     }
     return -1;
+};
+
+// --- Arena Memory-based QuickSort implementations ---
+
+_raw_swap = fn(ptr, i, j) {
+    temp = mem_read(ptr, i * 8);
+    mem_write(ptr, i * 8, mem_read(ptr, j * 8));
+    mem_write(ptr, j * 8, temp);
+};
+
+_raw_partition = fn(ptr, low, high) {
+    pivot = mem_read(ptr, high * 8);
+    i = low - 1;
+    j = low;
+    while j < high {
+        if mem_read(ptr, j * 8) < pivot {
+            ++i;
+            _raw_swap(ptr, i, j);
+        }
+        ++j;
+    }
+    ++i;
+    _raw_swap(ptr, i, high);
+    return i;
+};
+
+_raw_quicksort = fn(ptr, low, high) {
+    if low < high {
+        p = _raw_partition(ptr, low, high);
+        _raw_quicksort(ptr, low, p - 1);
+        _raw_quicksort(ptr, p + 1, high);
+    }
+};
+
+_raw_partitionBy = fn(ptr, low, high, comparator) {
+    pivot = mem_read(ptr, high * 8);
+    i = low - 1;
+    j = low;
+    while j < high {
+        val_j = mem_read(ptr, j * 8);
+        if comparator(val_j, pivot) {
+            ++i;
+            _raw_swap(ptr, i, j);
+        }
+        ++j;
+    }
+    ++i;
+    _raw_swap(ptr, i, high);
+    return i;
+};
+
+_raw_quicksortBy = fn(ptr, low, high, comparator) {
+    if low < high {
+        p = _raw_partitionBy(ptr, low, high, comparator);
+        _raw_quicksortBy(ptr, low, p - 1, comparator);
+        _raw_quicksortBy(ptr, p + 1, high, comparator);
+    }
+};
+
+sort = fn(arr) {
+    l = len(arr);
+    if l <= 1 {
+        return arr;
+    }
+    ptr = mem_alloc(l * 8);
+    i = 0;
+    while i < l {
+        mem_write(ptr, i * 8, arr[i]);
+        ++i;
+    }
+    _raw_quicksort(ptr, 0, l - 1);
+    res = [];
+    i = 0;
+    while i < l {
+        res = push(res, mem_read(ptr, i * 8));
+        ++i;
+    }
+    mem_free(ptr);
+    return res;
+};
+
+sortBy = fn(arr, comparator) {
+    l = len(arr);
+    if l <= 1 {
+        return arr;
+    }
+    ptr = mem_alloc(l * 8);
+    i = 0;
+    while i < l {
+        mem_write(ptr, i * 8, arr[i]);
+        ++i;
+    }
+    _raw_quicksortBy(ptr, 0, l - 1, comparator);
+    res = [];
+    i = 0;
+    while i < l {
+        res = push(res, mem_read(ptr, i * 8));
+        ++i;
+    }
+    mem_free(ptr);
+    return res;
 };

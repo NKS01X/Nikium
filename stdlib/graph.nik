@@ -1,54 +1,38 @@
-// Directed Graph - adjacency list, no index assignment
-load "stdlib/dsutil.nik";
+// Directed Graph - pointer-based O(1) heap allocation
 
-Graph = fn() {
-    return struct {
-        nodes: [],
-        edges: [],
-        result: ""
-    };
+GraphNode = struct {
+    value: "",
+    neighbors: {}
 };
 
-Graph_findNode = fn(g, n) {
-    i = 0;
-    while (i < len(g.nodes)) {
-        if (g.nodes[i] == n) {
-            g.result = i;
-            return g;
-        }
-        i = i + 1;
-    }
-    g.result = -1;
+GraphStruct = struct {
+    nodes: {},
+    result: ""
+};
+
+Graph = fn() {
+    GraphStruct* g = new GraphStruct();
+    g->nodes = {};
+    g->result = "";
     return g;
 };
 
 Graph_addNode = fn(g, n) {
-    g = Graph_findNode(g, n);
-    if (g.result != -1) { return g; }
-    g.nodes = push(g.nodes, n);
-    g.edges = push(g.edges, []);
+    if (!has_key(g->nodes, n)) {
+        GraphNode* gn = new GraphNode();
+        gn->value = n;
+        gn->neighbors = {};
+        g->nodes = set(g->nodes, n, gn);
+    }
     return g;
 };
 
 Graph_addEdge = fn(g, n1, n2) {
     g = Graph_addNode(g, n1);
     g = Graph_addNode(g, n2);
-    g = Graph_findNode(g, n1);
-    idx1 = g.result;
-    g = Graph_findNode(g, n2);
-    idx2 = g.result;
-
-    found = false;
-    neighbors = g.edges[idx1];
-    j = 0;
-    while (j < len(neighbors)) {
-        if (neighbors[j] == idx2) { found = true; break; }
-        j = j + 1;
-    }
-    if (found == false) {
-        updated = push(g.edges[idx1], idx2);
-        g.edges = _setAt(g.edges, idx1, updated);
-    }
+    GraphNode* gn1 = g->nodes[n1];
+    GraphNode* gn2 = g->nodes[n2];
+    gn1->neighbors = set(gn1->neighbors, n2, gn2);
     return g;
 };
 
@@ -59,41 +43,21 @@ Graph_addUndirectedEdge = fn(g, n1, n2) {
 };
 
 Graph_getNeighbors = fn(g, n) {
-    g = Graph_findNode(g, n);
-    idx = g.result;
-    if (idx == -1) {
-        g.result = [];
+    if (!has_key(g->nodes, n)) {
+        g->result = [];
         return g;
     }
-    res = [];
-    neighbors = g.edges[idx];
-    j = 0;
-    while (j < len(neighbors)) {
-        res = push(res, g.nodes[neighbors[j]]);
-        j = j + 1;
-    }
-    g.result = res;
+    GraphNode* gn = g->nodes[n];
+    g->result = keys(gn->neighbors);
     return g;
 };
 
 Graph_hasEdge = fn(g, n1, n2) {
-    g = Graph_findNode(g, n1);
-    idx1 = g.result;
-    g = Graph_findNode(g, n2);
-    idx2 = g.result;
-    if (idx1 == -1 || idx2 == -1) {
-        g.result = false;
+    if (!has_key(g->nodes, n1)) {
+        g->result = false;
         return g;
     }
-    neighbors = g.edges[idx1];
-    j = 0;
-    while (j < len(neighbors)) {
-        if (neighbors[j] == idx2) {
-            g.result = true;
-            return g;
-        }
-        j = j + 1;
-    }
-    g.result = false;
+    GraphNode* gn = g->nodes[n1];
+    g->result = has_key(gn->neighbors, n2);
     return g;
 };
