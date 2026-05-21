@@ -58,14 +58,23 @@ fi
 # Pick install dir
 if [ -w "/usr/local/bin" ]; then
     INSTALL_DIR="/usr/local/bin"
+    LIB_DIR="/usr/local/lib/nikium"
 else
     INSTALL_DIR="$HOME/.local/bin"
+    LIB_DIR="$HOME/.local/lib/nikium"
     mkdir -p "$INSTALL_DIR"
 fi
 
 # Move bin (Forces it to be lowercase 'nikium' in the system)
 mv "$EXTRACTED_BIN" "$INSTALL_DIR/nikium"
 chmod +x "$INSTALL_DIR/nikium"
+
+# Move stdlib
+if [ -d "$TMP_DIR/stdlib" ]; then
+    echo -e "${BLUE}Installing standard library to $LIB_DIR/stdlib...${RESET}"
+    mkdir -p "$LIB_DIR/stdlib"
+    cp -rf "$TMP_DIR/stdlib"/* "$LIB_DIR/stdlib/"
+fi
 
 # Install VS Code extension if available
 EXTRACTED_VSIX=$(find "$TMP_DIR" -type f -name "*.vsix" | head -n 1)

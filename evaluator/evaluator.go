@@ -7,6 +7,8 @@ import (
 	"Nikium/parser"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -402,9 +404,45 @@ func evalProgram(program *ast.Program, env *Environment) Object {
 }
 
 func evalLoadStatement(node *ast.LoadStatement, env *Environment) Object {
-	content, err := os.ReadFile(node.File.Value)
+	filePath := node.File.Value
+	content, err := os.ReadFile(filePath)
 	if err != nil {
-		return newError("could not read file: %s", node.File.Value)
+		resolved := false
+		baseName := filePath
+		if strings.HasPrefix(filePath, "stdlib/") {
+			baseName = strings.TrimPrefix(filePath, "stdlib/")
+		}
+
+		var searchDirs []string
+		if np := os.Getenv("NIKIUM_PATH"); np != "" {
+			searchDirs = append(searchDirs, np)
+		}
+		if home, err := os.UserHomeDir(); err == nil {
+			searchDirs = append(searchDirs, filepath.Join(home, ".local", "lib", "nikium"))
+		}
+		searchDirs = append(searchDirs, filepath.Join("/usr/local", "lib", "nikium"))
+
+		for _, dir := range searchDirs {
+			candidates := []string{
+				filepath.Join(dir, filePath),
+				filepath.Join(dir, "stdlib", baseName),
+				filepath.Join(dir, baseName),
+			}
+			for _, candidate := range candidates {
+				if data, err := os.ReadFile(candidate); err == nil {
+					content = data
+					resolved = true
+					break
+				}
+			}
+			if resolved {
+				break
+			}
+		}
+
+		if !resolved {
+			return newError("could not read file: %s", filePath)
+		}
 	}
 
 	l := lexer.New(string(content))
@@ -412,7 +450,7 @@ func evalLoadStatement(node *ast.LoadStatement, env *Environment) Object {
 	program := p.ParseProgram()
 
 	if len(p.Errors()) != 0 {
-		return newError("failed to parse loaded file: %s", node.File.Value)
+		return newError("failed to parse loaded file: %s", filePath)
 	}
 
 	return Eval(program, env)

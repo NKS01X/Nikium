@@ -16,6 +16,8 @@ archives:
     files:
       - src: .vscode/extensions/nikium-syntax/*.vsix
         dst: .
+      - src: stdlib/**/*
+        dst: stdlib
     format_overrides:
       - goos: windows
         format: zip

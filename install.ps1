@@ -59,6 +59,15 @@ if (-not $ExtractedBin) {
 # Move bin
 Copy-Item -Path $ExtractedBin.FullName -Destination (Join-Path $InstallDir $BinName) -Force
 
+# Move stdlib
+$ExtractedStdLib = Join-Path $TmpExtract "stdlib"
+if (Test-Path $ExtractedStdLib) {
+    Write-Host "Installing standard library..." -ForegroundColor Cyan
+    $DestStdLib = Join-Path $InstallDir "stdlib"
+    if (Test-Path $DestStdLib) { Remove-Item -Force -Recurse $DestStdLib }
+    Copy-Item -Path $ExtractedStdLib -Destination $InstallDir -Recurse -Force
+}
+
 # Add to PATH
 $PathRegKey = if ($IsAdmin) { "Machine" } else { "User" }
 $CurrentPath = [Environment]::GetEnvironmentVariable("PATH", $PathRegKey)

@@ -178,3 +178,20 @@ sortBy = fn(arr, comparator) {
     mem_free(ptr);
     return res;
 };
+
+concat = fn(arr1, arr2) {
+    result = [];
+    i = 0;
+    l1 = len(arr1);
+    while i < l1 {
+        result = push(result, arr1[i]);
+        ++i;
+    }
+    j = 0;
+    l2 = len(arr2);
+    while j < l2 {
+        result = push(result, arr2[j]);
+        ++j;
+    }
+    return result;
+};
