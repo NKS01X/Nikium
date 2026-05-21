@@ -7,21 +7,23 @@ import (
 )
 
 func TestFormatNikium(t *testing.T) {
-	input := `fn add(a, b) {
+	input := `fn add(a, b) { // inline comment
 return a + b;
-}
+} // end of function
 struct Point {
-x: i64;
+x: i64; // x coordinate
 y: i64;
-}`
-
-	expectedSpaces := `fn add(a, b) {
-    return a + b;
 }
+url = "https://example.com";`
+
+	expectedSpaces := `fn add(a, b) { // inline comment
+    return a + b;
+} // end of function
 struct Point {
-    x: i64;
+    x: i64; // x coordinate
     y: i64;
-}`
+}
+url = "https://example.com";`
 
 	options := FormattingOptions{
 		TabSize:      4,
@@ -37,13 +39,14 @@ struct Point {
 		TabSize:      4,
 		InsertSpaces: false,
 	}
-	expectedTabs := `fn add(a, b) {
+	expectedTabs := `fn add(a, b) { // inline comment
 \treturn a + b;
-}
+} // end of function
 struct Point {
-\tx: i64;
+\tx: i64; // x coordinate
 \ty: i64;
-}`
+}
+url = "https://example.com";`
 	expectedTabs = strings.ReplaceAll(expectedTabs, "\\t", "\t")
 
 	formattedTabs := FormatNikium(input, optionsTabs)

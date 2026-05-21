@@ -26,7 +26,7 @@ type Request struct {
 type Response struct {
 	Jsonrpc string           `json:"jsonrpc"`
 	ID      *json.RawMessage `json:"id"`
-	Result  interface{}      `json:"result,omitempty"`
+	Result  interface{}      `json:"result"`
 	Error   *ResponseError   `json:"error,omitempty"`
 }
 
@@ -273,9 +273,9 @@ func handleMessage(body []byte, out io.Writer) {
 	case "textDocument/hover":
 		var params HoverParams
 		if err := json.Unmarshal(req.Params, &params); err == nil {
+			var result interface{} = nil
 			if content, ok := cache.Get(params.TextDocument.URI); ok {
 				tok, found := findTokenAt(content, params.Position.Line, params.Position.Character)
-				var result interface{} = nil
 				if found {
 					if doc, exists := hoverDocs[tok.Literal]; exists {
 						result = HoverResult{
@@ -294,36 +294,38 @@ func handleMessage(body []byte, out io.Writer) {
 						}
 					}
 				}
-				res := Response{
-					Jsonrpc: "2.0",
-					ID:      req.ID,
-					Result:  result,
-				}
-				sendResponse(out, res)
 			}
+			res := Response{
+				Jsonrpc: "2.0",
+				ID:      req.ID,
+				Result:  result,
+			}
+			sendResponse(out, res)
 		}
 
 	case "textDocument/formatting":
 		var params DocumentFormattingParams
 		if err := json.Unmarshal(req.Params, &params); err == nil {
+			var result interface{} = []TextEdit{}
 			if content, ok := cache.Get(params.TextDocument.URI); ok {
 				formatted := FormatNikium(content, params.Options)
 				lines := strings.Split(content, "\n")
-				res := Response{
-					Jsonrpc: "2.0",
-					ID:      req.ID,
-					Result: []TextEdit{
-						{
-							Range: Range{
-								Start: Position{Line: 0, Character: 0},
-								End:   Position{Line: len(lines), Character: 0},
-							},
-							NewText: formatted,
+				result = []TextEdit{
+					{
+						Range: Range{
+							Start: Position{Line: 0, Character: 0},
+							End:   Position{Line: len(lines), Character: 0},
 						},
+						NewText: formatted,
 					},
 				}
-				sendResponse(out, res)
 			}
+			res := Response{
+				Jsonrpc: "2.0",
+				ID:      req.ID,
+				Result:  result,
+			}
+			sendResponse(out, res)
 		}
 	}
 }
@@ -410,8 +412,11 @@ func FormatNikium(code string, options FormattingOptions) string {
 			continue
 		}
 
+		// Strip comments for bracket/indent checks, but keep the original trimmed line for final output
+		checkLine := stripComment(trimmed)
+
 		// Adjust indentation before printing if it starts with a closing symbol
-		startsWithClosing := strings.HasPrefix(trimmed, "}") || strings.HasPrefix(trimmed, ")") || strings.HasPrefix(trimmed, "]")
+		startsWithClosing := strings.HasPrefix(checkLine, "}") || strings.HasPrefix(checkLine, ")") || strings.HasPrefix(checkLine, "]")
 		if startsWithClosing && indentLevel > 0 {
 			indentLevel--
 		}
@@ -420,13 +425,26 @@ func FormatNikium(code string, options FormattingOptions) string {
 		formattedLines = append(formattedLines, indent+trimmed)
 
 		// Adjust indentation for subsequent lines if it ends with an opening symbol
-		endsWithOpening := strings.HasSuffix(trimmed, "{") || strings.HasSuffix(trimmed, "(") || strings.HasSuffix(trimmed, "[")
+		endsWithOpening := strings.HasSuffix(checkLine, "{") || strings.HasSuffix(checkLine, "(") || strings.HasSuffix(checkLine, "[")
 		if endsWithOpening {
 			indentLevel++
 		}
 	}
 
 	return strings.Join(formattedLines, "\n")
+}
+
+func stripComment(line string) string {
+	inString := false
+	for i := 0; i < len(line)-1; i++ {
+		if line[i] == '"' && (i == 0 || line[i-1] != '\\') {
+			inString = !inString
+		}
+		if !inString && line[i] == '/' && line[i+1] == '/' {
+			return strings.TrimSpace(line[:i])
+		}
+	}
+	return line
 }
 
 var hoverDocs = map[string]string{
