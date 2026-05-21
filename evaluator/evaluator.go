@@ -414,6 +414,7 @@ func evalLoadStatement(node *ast.LoadStatement, env *Environment) Object {
 		}
 
 		var searchDirs []string
+		searchDirs = append(searchDirs, ".")
 		if np := os.Getenv("NIKIUM_PATH"); np != "" {
 			searchDirs = append(searchDirs, np)
 		}
