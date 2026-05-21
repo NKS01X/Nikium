@@ -1,13 +1,24 @@
 {
     "name": "nikium",
-    "displayName": "Nikium",
-    "description": "Syntax highlighting for the Nikium programming language",
-    "version": "0.0.1",
+    "displayName": "Nikium Syntax Highlighting",
+    "description": "Comprehensive syntax highlighting, time-benchmarking keywords, and pointer operations support for Nikium.",
+    "version": "1.0.0",
+    "publisher": "NKS01X",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/NKS01X/Nikium.git"
+    },
     "engines": {
         "vscode": "^1.0.0"
     },
     "categories": [
         "Programming Languages"
+    ],
+    "keywords": [
+        "nikium",
+        "syntax",
+        "highlighting",
+        "programming language"
     ],
     "contributes": {
         "languages": [
