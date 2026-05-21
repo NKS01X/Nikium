@@ -6,4 +6,10 @@ run: build
 build:
 	go build -o nikium main.go
 
-.PHONY: run build
+test:
+	go test -v -race ./...
+
+vet:
+	go vet ./...
+
+.PHONY: run build test vet
