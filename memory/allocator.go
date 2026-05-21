@@ -1,137 +1,227 @@
 package memory
 
 import (
-	"syscall"
+	"fmt"
 	"unsafe"
 )
 
-// the structure
-// header of size 8 bytes | user data | footer of size 8 bytes
+// Block layout: [header: uint32][payload][footer: uint32]
+// tag = size | free_bit  (bit-0 = 1 → free, 0 → allocated)
+// Minimum block: 8-byte aligned payload + 8 bytes of tags.
 
-type ttags struct {
-	ptr  uintptr
-	size uint32
+const tagSize = uint32(4)
+
+// Arena is a boundary-tag heap allocator over a single mmap'd region.
+type Arena struct {
+	heap      []byte
+	freeHead  uint32 // offset of first free block (0 = empty)
+	heapStart uintptr
+	heapEnd   uintptr
+	cursor    uintptr
 }
 
-var N int32 = 100 * 1024 * 1024 //first allocation of the heap in bytes
-var heap []byte                 //heap memory
+const DefaultArenaSize = 100 * 1024 * 1024 // 100 MB
 
-var freememory = make(map[ttags]bool) //first element points to the starting index of the block and
+// HeapSentinelSize is the number of bytes reserved in the arena for each `new` expression.
+// It is 8 bytes (minimum block) so the intrusive free-list can manage it cleanly.
+const HeapSentinelSize = uint(8)
 
-var heapstrtindex uintptr = 0
-var heapendindex uintptr = 0
-var currheapidx uintptr = 0
-
-func initheap(size int) {
-	var err error
-	heap, err = syscall.Mmap(-1, 0, size, syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_PRIVATE|syscall.MAP_ANON)
-
+func NewArena(size int) (*Arena, error) {
+	buf, err := mmapHeap(size)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
-	heapstrtindex = uintptr(unsafe.Pointer(&heap[0]))
-	heapendindex = heapstrtindex + uintptr(size)
-	currheapidx = heapstrtindex
+	a := &Arena{heap: buf}
+	a.heapStart = uintptr(unsafe.Pointer(&a.heap[0]))
+	a.heapEnd = a.heapStart + uintptr(size)
+	a.cursor = a.heapStart
+	return a, nil
 }
 
-// write the tag of the block
-// @param(sz is the size of the block)
-// @param(isfree is true if the block is free)
-func write_tag(sz uint32, addr uintptr, isfree bool) {
-	val := sz
-	if isfree {
+func (a *Arena) Destroy() error {
+	err := munmapHeap(a.heap)
+	*a = Arena{}
+	return err
+}
+
+func (a *Arena) Used() uintptr        { return a.cursor - a.heapStart }
+func (a *Arena) CapacityBytes() int   { return len(a.heap) }
+
+func (a *Arena) FreeBlocks() int {
+	n, off := 0, a.freeHead
+	for off != 0 {
+		n++
+		off = a.readNext(a.heapStart + uintptr(off))
+	}
+	return n
+}
+
+// ---------------------------------------------------------------------------
+// tag helpers
+// ---------------------------------------------------------------------------
+
+func (a *Arena) writeTag(sz uint32, addr uintptr, free bool) {
+	if addr+4 > a.heapEnd {
+		return
+	}
+	val := sz &^ uint32(1)
+	if free {
 		val |= 1
+	}
+	*(*uint32)(unsafe.Pointer(&a.heap[addr-a.heapStart])) = val
+}
+
+func (a *Arena) readTag(addr uintptr) (size uint32, free bool) {
+	val := *(*uint32)(unsafe.Pointer(&a.heap[addr-a.heapStart]))
+	return val &^ uint32(1), val&1 == 1
+}
+
+// ---------------------------------------------------------------------------
+// intrusive doubly-linked free list  (next/prev stored in payload bytes 0-7)
+// ---------------------------------------------------------------------------
+
+func (a *Arena) readNext(p uintptr) uint32 {
+	return *(*uint32)(unsafe.Pointer(&a.heap[p-a.heapStart]))
+}
+func (a *Arena) writeNext(p uintptr, v uint32) {
+	*(*uint32)(unsafe.Pointer(&a.heap[p-a.heapStart])) = v
+}
+func (a *Arena) readPrev(p uintptr) uint32 {
+	return *(*uint32)(unsafe.Pointer(&a.heap[p-a.heapStart+4]))
+}
+func (a *Arena) writePrev(p uintptr, v uint32) {
+	*(*uint32)(unsafe.Pointer(&a.heap[p-a.heapStart+4])) = v
+}
+
+func (a *Arena) addToFreelist(userPtr uintptr) {
+	off := uint32(userPtr - a.heapStart)
+	a.writeNext(userPtr, a.freeHead)
+	a.writePrev(userPtr, 0)
+	if a.freeHead != 0 {
+		a.writePrev(a.heapStart+uintptr(a.freeHead), off)
+	}
+	a.freeHead = off
+}
+
+func (a *Arena) removeFromFreelist(userPtr uintptr) {
+	next := a.readNext(userPtr)
+	prev := a.readPrev(userPtr)
+	if prev != 0 {
+		a.writeNext(a.heapStart+uintptr(prev), next)
 	} else {
-		val &= ^uint32(1)
+		a.freeHead = next
 	}
-	// binary.LittleEndian.PutUint32(heap[cur_byte_idx:cur_byte_idx+4], val)
-
-	// cur_byte_idx += 4
-	curr := unsafe.Pointer(addr)
-	if uintptr(curr)+4 > heapendindex {
-		panic("out of memory")
+	if next != 0 {
+		a.writePrev(a.heapStart+uintptr(next), prev)
 	}
-	*(*uint32)(curr) = val
 }
 
-// for now we will do a linear search to find the memory(req)
-func find_mem(size uint32) ttags {
-	for x := range freememory {
-		if x.size >= size {
-			return x
+func (a *Arena) findFree(size uint32) uint32 {
+	off := a.freeHead
+	for off != 0 {
+		ptr := a.heapStart + uintptr(off)
+		sz, _ := a.readTag(ptr - uintptr(tagSize))
+		if sz >= size {
+			return off
+		}
+		off = a.readNext(ptr)
+	}
+	return 0
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+func (a *Arena) Malloc(size uint) uintptr {
+	if a == nil || a.heap == nil {
+		return 0
+	}
+	if size%8 != 0 {
+		size = (size/8 + 1) * 8
+	}
+	blockSize := uint32(size) + tagSize*2
+	const minBlock = tagSize*2 + 8
+
+	if off := a.findFree(blockSize); off != 0 {
+		freePtr := a.heapStart + uintptr(off)
+		hdr := freePtr - uintptr(tagSize)
+		tagSz, _ := a.readTag(hdr)
+		a.removeFromFreelist(freePtr)
+
+		if tagSz >= blockSize+minBlock {
+			remSz := tagSz - blockSize
+			remPtr := freePtr + uintptr(blockSize)
+			a.writeTag(blockSize, hdr, false)
+			a.writeTag(blockSize, hdr+uintptr(blockSize)-uintptr(tagSize), false)
+			a.writeTag(remSz, remPtr-uintptr(tagSize), true)
+			a.writeTag(remSz, remPtr-uintptr(tagSize)+uintptr(remSz)-uintptr(tagSize), true)
+			a.addToFreelist(remPtr)
+			return freePtr
+		}
+		a.writeTag(tagSz, hdr, false)
+		a.writeTag(tagSz, hdr+uintptr(tagSz)-uintptr(tagSize), false)
+		return freePtr
+	}
+
+	if a.cursor+uintptr(blockSize) > a.heapEnd {
+		return 0
+	}
+	userPtr := a.cursor + uintptr(tagSize)
+	a.writeTag(blockSize, a.cursor, false)
+	a.cursor += uintptr(blockSize)
+	a.writeTag(blockSize, a.cursor-uintptr(tagSize), false)
+	return userPtr
+}
+
+// Free returns a block to the arena, coalescing adjacent free blocks.
+func (a *Arena) Free(ptr uintptr) {
+	if a == nil || ptr == 0 {
+		return
+	}
+	hdr := ptr - uintptr(tagSize)
+	sz, _ := a.readTag(hdr)
+	sz &^= 1
+
+	if hdr > a.heapStart {
+		leftFtrAddr := hdr - uintptr(tagSize)
+		leftSz, leftFree := a.readTag(leftFtrAddr)
+		if leftFree {
+			leftHdr := hdr - uintptr(leftSz)
+			a.removeFromFreelist(leftHdr + uintptr(tagSize))
+			sz += leftSz
+			hdr = leftHdr
 		}
 	}
-	return ttags{}
-}
 
-func Malloc(size uint) uintptr {
-	if (size % 8) != 0 {
-		var rem = size / 8
-		size = (rem + 1) * 8
-	}
-
-	size += 8
-
-	tag := find_mem(uint32(size))
-
-	if tag.ptr != 0 {
-		delete(freememory, tag)
-		// Splitting
-		if tag.size >= uint32(size)+16 {
-			new_sz := tag.size - uint32(size)
-			rem_ptr := tag.ptr + uintptr(size)
-
-			write_tag(uint32(size), tag.ptr-4, false)
-			write_tag(uint32(size), tag.ptr-4+uintptr(size)-4, false)
-
-			write_tag(new_sz, rem_ptr-4, true)
-			write_tag(new_sz, rem_ptr-4+uintptr(new_sz)-4, true)
-			freememory[ttags{ptr: rem_ptr, size: new_sz}] = true
-			return tag.ptr
+	rightHdr := hdr + uintptr(sz)
+	if rightHdr < a.cursor {
+		rightSz, rightFree := a.readTag(rightHdr)
+		if rightFree {
+			a.removeFromFreelist(rightHdr + uintptr(tagSize))
+			sz += rightSz
 		}
-		write_tag(tag.size, tag.ptr-4, false)
-		write_tag(tag.size, tag.ptr-4+uintptr(tag.size)-4, false)
-		return tag.ptr
 	}
 
-	if currheapidx+uintptr(size) > heapendindex {
-		panic("out of memory")
-	}
-
-	ansptr := currheapidx + 4
-	write_tag(uint32(size), currheapidx, false)
-	currheapidx += uintptr(size)
-	write_tag(uint32(size), currheapidx-4, false)
-
-	return ansptr
+	userPtr := hdr + uintptr(tagSize)
+	a.writeTag(sz, hdr, true)
+	a.writeTag(sz, hdr+uintptr(sz)-uintptr(tagSize), true)
+	a.addToFreelist(userPtr)
 }
 
-func Free(ptr uintptr) {
-	szptr := ptr - 4
-	sz := *(*uint32)(unsafe.Pointer(szptr))
-	sz = sz & ^uint32(1)
-
-	// left
-	footerleftptr := szptr - 4
-	if footerleftptr >= heapstrtindex && (*(*uint32)(unsafe.Pointer(footerleftptr))&1) == 1 {
-		leftsz := *(*uint32)(unsafe.Pointer(footerleftptr)) & ^uint32(1)
-		leftptr := szptr - uintptr(leftsz) + 4
-		delete(freememory, ttags{ptr: leftptr, size: leftsz})
-		sz += leftsz
-		szptr -= uintptr(leftsz)
+func (a *Arena) WriteInt64(ptr, offset uintptr, val int64) error {
+	addr := ptr + offset
+	if addr < a.heapStart || addr+8 > a.heapEnd {
+		return fmt.Errorf("address %x out of arena bounds", addr)
 	}
+	*(*int64)(unsafe.Pointer(&a.heap[addr-a.heapStart])) = val
+	return nil
+}
 
-	// right
-	hi := szptr + uintptr(sz)
-	headerrightptr := hi
-	if headerrightptr < currheapidx && (*(*uint32)(unsafe.Pointer(headerrightptr))&1) == 1 {
-		rightsz := *(*uint32)(unsafe.Pointer(headerrightptr)) & ^uint32(1)
-		rightptr := headerrightptr + 4
-		delete(freememory, ttags{ptr: rightptr, size: rightsz})
-		sz += rightsz
+func (a *Arena) ReadInt64(ptr, offset uintptr) (int64, error) {
+	addr := ptr + offset
+	if addr < a.heapStart || addr+8 > a.heapEnd {
+		return 0, fmt.Errorf("address %x out of arena bounds", addr)
 	}
-
-	write_tag(sz, szptr, true)
-	write_tag(sz, szptr+uintptr(sz)-4, true)
-	freememory[ttags{ptr: szptr + 4, size: sz}] = true
+	return *(*int64)(unsafe.Pointer(&a.heap[addr-a.heapStart])), nil
 }

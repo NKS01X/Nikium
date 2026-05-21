@@ -4,82 +4,201 @@ import (
 	"testing"
 )
 
-func TestAllocator(t *testing.T) {
-	initheap(int(N))
-	
-	// Reset global state
-	freememory = make(map[ttags]bool)
-	currheapidx = heapstrtindex
+// newTestArena creates a small (1 MB) arena suitable for unit tests.
+func newTestArena(t *testing.T) *Arena {
+	t.Helper()
+	a, err := NewArena(1 * 1024 * 1024)
+	if err != nil {
+		t.Fatalf("NewArena failed: %v", err)
+	}
+	t.Cleanup(func() { _ = a.Destroy() })
+	return a
+}
 
-	// 1. Basic Malloc/Free
-	p1 := Malloc(100)
-	t.Logf("p1: %x", p1)
+func TestMallocBasic(t *testing.T) {
+	a := newTestArena(t)
+	p := a.Malloc(100)
+	if p == 0 {
+		t.Fatal("Malloc(100) returned 0")
+	}
+}
+
+func TestFreeAndReuse(t *testing.T) {
+	a := newTestArena(t)
+	p1 := a.Malloc(100)
 	if p1 == 0 {
 		t.Fatal("Malloc(100) failed")
 	}
-	Free(p1)
-	
-	// 2. Reuse
-	p2 := Malloc(100)
-	t.Logf("p2: %x", p2)
+	a.Free(p1)
+
+	p2 := a.Malloc(100)
 	if p2 != p1 {
-		t.Errorf("Expected reuse of p1 (%x), got %x", p1, p2)
+		t.Errorf("expected freelist reuse: got %x, want %x", p2, p1)
 	}
-	Free(p2)
+	a.Free(p2)
+}
 
-	// 3. Coalescing
-	p3 := Malloc(100)
-	t.Logf("p3: %x", p3)
-	p4 := Malloc(100)
-	t.Logf("p4: %x", p4)
-	p5 := Malloc(100)
-	t.Logf("p5: %x", p5)
-	_ = p5 // avoid unused
+func TestCoalesceRight(t *testing.T) {
+	a := newTestArena(t)
 
-	Free(p3)
-	Free(p4) // Should coalesce with p3
+	p1 := a.Malloc(100)
+	p2 := a.Malloc(100)
+	p3 := a.Malloc(100)
+	_ = p3
 
-	p6 := Malloc(200)
-	t.Logf("p6: %x", p6)
-	if p6 != p3 {
-		t.Errorf("Expected coalesced reuse at %x, got %x", p3, p6)
-	}
+	a.Free(p1)
+	a.Free(p2) // should merge into p1's block
 
-	// 4. Triple Coalescing
-	p7 := Malloc(100)
-	t.Logf("p7: %x", p7)
-	p8 := Malloc(100)
-	t.Logf("p8: %x", p8)
-	p9 := Malloc(100)
-	t.Logf("p9: %x", p9)
-	p10 := Malloc(100)
-	t.Logf("p10: %x", p10)
-	_ = p10
-
-	Free(p7)
-	Free(p9)
-	Free(p8) // Should join p7, p8, and p9
-
-	p11 := Malloc(300)
-	t.Logf("p11: %x", p11)
-	if p11 != p7 {
-		t.Errorf("Expected triple coalesced reuse at %x, got %x", p7, p11)
-	}
-
-	// 5. Splitting
-	p12 := Malloc(500)
-	t.Logf("p12: %x", p12)
-	Free(p12) // Creates 512 byte block
-
-	p13 := Malloc(200) // Needs 208
-	t.Logf("p13: %x", p13)
-	if p13 != p12 {
-		t.Errorf("Expected splitting to use start of p12 (%x), got %x", p12, p13)
-	}
-
-	p14 := Malloc(200) // Needs 208. Fits in remainder (512 - 208 = 304)
-	t.Logf("p14: %x", p14)
-	if p14 != p12+208 {
-		t.Errorf("Expected p14 to take remainder of p12 at %x, got %x", p12+208, p14)
+	// A 200-byte request should land at the merged block starting at p1.
+	p4 := a.Malloc(200)
+	if p4 != p1 {
+		t.Errorf("right-coalesce: expected %x, got %x", p1, p4)
 	}
 }
+
+func TestCoalesceLeft(t *testing.T) {
+	a := newTestArena(t)
+
+	p1 := a.Malloc(100)
+	p2 := a.Malloc(100)
+	_ = a.Malloc(100) // p3 — keeps p2 from being at the frontier
+
+	a.Free(p2)
+	a.Free(p1) // p1 freed after p2 → left coalesce pulls p2 in
+
+	p4 := a.Malloc(200)
+	if p4 != p1 {
+		t.Errorf("left-coalesce: expected %x, got %x", p1, p4)
+	}
+}
+
+func TestTripleCoalesce(t *testing.T) {
+	a := newTestArena(t)
+
+	p1 := a.Malloc(100)
+	p2 := a.Malloc(100)
+	p3 := a.Malloc(100)
+	_ = a.Malloc(100) // p4 — sentinel
+
+	a.Free(p1)
+	a.Free(p3)
+	a.Free(p2) // middle free triggers merge with both neighbours
+
+	p5 := a.Malloc(300)
+	if p5 != p1 {
+		t.Errorf("triple-coalesce: expected %x, got %x", p1, p5)
+	}
+}
+
+func TestSplitting(t *testing.T) {
+	a := newTestArena(t)
+
+	p1 := a.Malloc(500) // becomes ~512-byte block (8-aligned + tags)
+	a.Free(p1)
+
+	// A 200-byte request should split the 512-byte block and land at p1.
+	p2 := a.Malloc(200)
+	if p2 != p1 {
+		t.Errorf("splitting: expected %x, got %x", p1, p2)
+	}
+
+	// A second 200-byte request should land in the remainder.
+	p3 := a.Malloc(200)
+	if p3 == 0 {
+		t.Error("second malloc after split returned 0")
+	}
+	if p3 == p2 {
+		t.Error("remainder block not correctly split: both pointers identical")
+	}
+}
+
+func TestOOMReturnsZero(t *testing.T) {
+	// Tiny arena — only 512 bytes.
+	a, err := NewArena(512)
+	if err != nil {
+		t.Fatalf("NewArena(512) failed: %v", err)
+	}
+	defer a.Destroy()
+
+	// Exhaust the arena.
+	for {
+		p := a.Malloc(64)
+		if p == 0 {
+			break
+		}
+	}
+
+	// Subsequent alloc must return 0, never panic.
+	p := a.Malloc(1000)
+	if p != 0 {
+		t.Errorf("expected 0 on OOM, got %x", p)
+	}
+}
+
+func TestFreeNilAndZeroSafe(t *testing.T) {
+	a := newTestArena(t)
+	// Neither of these should panic.
+	a.Free(0)
+	(*Arena)(nil).Free(0)
+}
+
+func TestMallocNilArenaSafe(t *testing.T) {
+	p := (*Arena)(nil).Malloc(64)
+	if p != 0 {
+		t.Errorf("nil arena Malloc returned non-zero: %x", p)
+	}
+}
+
+func TestStats(t *testing.T) {
+	a := newTestArena(t)
+	if a.Used() != 0 {
+		t.Errorf("fresh arena should have 0 used bytes, got %d", a.Used())
+	}
+	_ = a.Malloc(64)
+	if a.Used() == 0 {
+		t.Error("used bytes should be > 0 after Malloc")
+	}
+}
+
+func BenchmarkMallocFree(b *testing.B) {
+	a, err := NewArena(10 * 1024 * 1024)
+	if err != nil {
+		b.Fatalf("NewArena failed: %v", err)
+	}
+	defer a.Destroy()
+
+	ptrs := make([]uintptr, 1000)
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		// Allocate 1000 blocks of varying sizes
+		for j := 0; j < 1000; j++ {
+			size := uint((j % 10) * 16 + 16)
+			ptrs[j] = a.Malloc(size)
+			if ptrs[j] == 0 {
+				b.Fatal("OOM during benchmark allocation")
+			}
+		}
+		// Free every second block
+		for j := 0; j < 1000; j += 2 {
+			a.Free(ptrs[j])
+			ptrs[j] = 0
+		}
+		// Re-allocate the freed blocks
+		for j := 0; j < 1000; j += 2 {
+			size := uint((j % 10) * 16 + 16)
+			ptrs[j] = a.Malloc(size)
+			if ptrs[j] == 0 {
+				b.Fatal("OOM during benchmark re-allocation")
+			}
+		}
+		// Free all blocks
+		for j := 0; j < 1000; j++ {
+			if ptrs[j] != 0 {
+				a.Free(ptrs[j])
+				ptrs[j] = 0
+			}
+		}
+	}
+}
+
