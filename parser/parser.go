@@ -59,6 +59,7 @@ type ParserError struct {
 
 type Parser struct {
 	l              *lexer.Lexer
+	sourcePath     string
 	errors         []string
 	detailedErrors []ParserError
 
@@ -70,8 +71,14 @@ type Parser struct {
 }
 
 func New(l *lexer.Lexer) *Parser {
+	return NewWithSource(l, "")
+}
+
+// NewWithSource records the file path for resolving relative load statements.
+func NewWithSource(l *lexer.Lexer, sourcePath string) *Parser {
 	p := &Parser{
 		l:              l,
+		sourcePath:     sourcePath,
 		errors:         []string{},
 		detailedErrors: []ParserError{},
 	}
@@ -219,7 +226,7 @@ func (p *Parser) parseStatement() ast.Statement {
 }
 
 func (p *Parser) parseLoadStatement() *ast.LoadStatement {
-	stmt := &ast.LoadStatement{Token: p.curToken}
+	stmt := &ast.LoadStatement{Token: p.curToken, SourcePath: p.sourcePath}
 
 	p.nextToken() // move past 'load'
 	if p.curToken.Type != token.STRING {

@@ -34,7 +34,7 @@ func main() {
 		}
 
 		l := lexer.New(string(content))
-		p := parser.New(l)
+		p := parser.NewWithSource(l, filePath)
 		program := p.ParseProgram()
 
 		if len(p.Errors()) != 0 {
