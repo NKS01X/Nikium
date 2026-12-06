@@ -163,6 +163,8 @@ The compiler frontend uses a sophisticated recursive descent setup known as **Pr
 
 Nikium incorporates a dynamic file-loading standard library approach. By calling `load "stdlib/module.nik"`, the execution layer intercepts the filesystem, spawns a completely fresh sub-parser context, evaluates the file silently, and merges the compiled AST object references into your working space. No heavy JIT requirements.
 
+Relative `load` paths are searched from the file containing the statement, then from the working directory and library search paths such as `NIKIUM_PATH`. The binary includes standard library modules as a fallback. You can load them with either `load "arrayutils.nik"` or `load "stdlib/arrayutils.nik"`.
+
 | Module | Core Logic Provided | Speed Profile |
 |--------|---------------------|---------------|
 | `math.nik` | Min, Max, Pow, Clamp | O(1) mathematical bindings |

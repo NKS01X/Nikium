@@ -298,8 +298,9 @@ func (ws *WhileStatement) String() string {
 }
 
 type LoadStatement struct {
-	Token token.Token // the 'load' token
-	File  *StringLiteral
+	Token      token.Token // the 'load' token
+	File       *StringLiteral
+	SourcePath string
 }
 
 func (ls *LoadStatement) statementNode()       {}

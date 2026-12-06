@@ -5,6 +5,7 @@ import (
 	"Nikium/lexer"
 	"Nikium/memory"
 	"Nikium/parser"
+	"Nikium/stdlib"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -405,49 +406,13 @@ func evalProgram(program *ast.Program, env *Environment) Object {
 
 func evalLoadStatement(node *ast.LoadStatement, env *Environment) Object {
 	filePath := node.File.Value
-	content, err := os.ReadFile(filePath)
+	content, sourcePath, err := readLoadFile(filePath, node.SourcePath)
 	if err != nil {
-		resolved := false
-		baseName := filePath
-		if strings.HasPrefix(filePath, "stdlib/") {
-			baseName = strings.TrimPrefix(filePath, "stdlib/")
-		}
-
-		var searchDirs []string
-		searchDirs = append(searchDirs, ".")
-		if np := os.Getenv("NIKIUM_PATH"); np != "" {
-			searchDirs = append(searchDirs, np)
-		}
-		if home, err := os.UserHomeDir(); err == nil {
-			searchDirs = append(searchDirs, filepath.Join(home, ".local", "lib", "nikium"))
-		}
-		searchDirs = append(searchDirs, filepath.Join("/usr/local", "lib", "nikium"))
-
-		for _, dir := range searchDirs {
-			candidates := []string{
-				filepath.Join(dir, filePath),
-				filepath.Join(dir, "stdlib", baseName),
-				filepath.Join(dir, baseName),
-			}
-			for _, candidate := range candidates {
-				if data, err := os.ReadFile(candidate); err == nil {
-					content = data
-					resolved = true
-					break
-				}
-			}
-			if resolved {
-				break
-			}
-		}
-
-		if !resolved {
-			return newError("could not read file: %s", filePath)
-		}
+		return newError("could not read file: %s", filePath)
 	}
 
 	l := lexer.New(string(content))
-	p := parser.New(l)
+	p := parser.NewWithSource(l, sourcePath)
 	program := p.ParseProgram()
 
 	if len(p.Errors()) != 0 {
@@ -455,6 +420,48 @@ func evalLoadStatement(node *ast.LoadStatement, env *Environment) Object {
 	}
 
 	return Eval(program, env)
+}
+
+func readLoadFile(filePath, sourcePath string) ([]byte, string, error) {
+	if filepath.VolumeName(filePath) != "" || (filePath != "" && os.IsPathSeparator(filePath[0])) {
+		content, err := os.ReadFile(filePath)
+		return content, filePath, err
+	}
+
+	loadPath := filepath.ToSlash(filePath)
+	moduleName := strings.TrimPrefix(loadPath, "stdlib/")
+	modulePath := filepath.Join("stdlib", moduleName)
+	if moduleName != loadPath {
+		modulePath = filepath.FromSlash(moduleName)
+	}
+
+	var searchDirs []string
+	if sourceDir := filepath.Dir(sourcePath); sourceDir != "." {
+		searchDirs = append(searchDirs, sourceDir)
+	}
+	searchDirs = append(searchDirs, ".")
+	if configuredDir := os.Getenv("NIKIUM_PATH"); configuredDir != "" {
+		searchDirs = append(searchDirs, configuredDir)
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		searchDirs = append(searchDirs, filepath.Join(home, ".local", "lib", "nikium"))
+	}
+	searchDirs = append(searchDirs, filepath.Join("/usr/local", "lib", "nikium"))
+
+	for _, dir := range searchDirs {
+		for _, name := range []string{filePath, modulePath} {
+			candidate := name
+			if dir != "." {
+				candidate = filepath.Join(dir, name)
+			}
+			if content, err := os.ReadFile(candidate); err == nil {
+				return content, candidate, nil
+			}
+		}
+	}
+
+	content, err := stdlib.ReadFile(moduleName)
+	return content, "", err
 }
 
 func evalBlockStatement(block *ast.BlockStatement, env *Environment) Object {
